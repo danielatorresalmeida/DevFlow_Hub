@@ -18,7 +18,7 @@ Real screenshots from the September 2026 local PostgreSQL demonstration; not a l
 - Project and task management with team memberships, role-based permissions and ownership transfer.
 - Personal task timers and tracked work time.
 - PostgreSQL persistence and an authenticated dashboard.
-- On the workspace candidate, project/task document panels support text notes, search, permission-aware CRUD and attachment metadata. File upload/download are not available yet.
+- On the workspace candidate, project/task document panels support text notes, search, permission-aware CRUD and attachment metadata. The latest development candidate adds bounded local file upload and authenticated downloads. File deletion, orphan cleanup, malware scanning and storage quotas remain outstanding before public deployment.
 
 ## Architecture
 
