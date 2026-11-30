@@ -1,6 +1,6 @@
 -- Canonical fixture body; run only inside a guarded provisioning/reset transaction.
 -- Defence in depth: even direct execution must target a provisioned, empty slot.
-DO $ BEGIN
+DO $fixture_guard$ BEGIN
     IF current_database() NOT IN ('devflow_public_demo_a', 'devflow_public_demo_b') THEN
         RAISE EXCEPTION 'Canonical fixture requires an allowlisted demo slot';
     END IF;
@@ -14,7 +14,7 @@ DO $ BEGIN
         OR EXISTS (SELECT 1 FROM project_memberships) OR EXISTS (SELECT 1 FROM attachment_cleanup_queue) THEN
         RAISE EXCEPTION 'Canonical fixture requires empty tables';
     END IF;
-END $;
+END $fixture_guard$;
 
 -- Random high-entropy secrets are hashed and discarded, never displayed or returned.
 -- Future lease allocation will issue a server-side session for the visitor account.
