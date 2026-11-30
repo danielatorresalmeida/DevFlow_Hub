@@ -375,5 +375,9 @@ export const portuguese: Record<string, string> = {
   "Choose the last day of the range.": "Selecione o último dia do intervalo.",
   "Cancel range": "Cancelar intervalo",
   "Create task in range": "Criar tarefa no intervalo",
-  "Selected range": "Intervalo selecionado"
+  "Selected range": "Intervalo selecionado",
+  "Account and preferences": "Conta e preferências",
+  "Close panel": "Fechar painel",
+  "Task information": "Informação da tarefa",
+  "Project information": "Informação do projeto"
 }
