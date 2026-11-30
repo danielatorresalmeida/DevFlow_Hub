@@ -472,6 +472,17 @@ jobs:
             exit 1
           fi
           python scripts/browser-qa.py
+      - name: Public demo browser journeys
+        shell: bash
+        run: bash scripts/test-public-demo-fixtures.sh --browser
+      - name: Upload public demo screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devflow-public-demo-browser-qa
+          path: ${{ runner.temp }}/demo-qa-report/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Upload screenshots and accessibility report
         if: always()
         uses: actions/upload-artifact@v4
