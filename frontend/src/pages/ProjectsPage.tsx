@@ -1,3 +1,4 @@
+import { FormDrawer } from '../components/FormDrawer'
 import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -254,7 +255,8 @@ export function ProjectsPage() {
           {!isLoading &&
             !errorMessage &&
             isCreateOpen && (
-              <ProjectForm
+              <FormDrawer title={translate("Create project")} onClose={() => setIsCreateOpen(false)}>
+                  <ProjectForm
                 mode="create"
                 session={session}
                 onSaved={handleProjectCreated}
@@ -262,6 +264,7 @@ export function ProjectsPage() {
                   setIsCreateOpen(false)
                 }}
               />
+                </FormDrawer>
             )}
 
           {operationMessage && (
