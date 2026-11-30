@@ -453,10 +453,10 @@ export function TaskDetailPage() {
         TaskAction,
         string
       > = {
-        start: translate("The timer was started."),
-        pause: translate("The timer was paused."),
-        resume: translate("The timer was resumed."),
-        complete: translate("The task was completed."),
+        start: "The timer was started.",
+        pause: "The timer was paused.",
+        resume: "The timer was resumed.",
+        complete: "The task was completed.",
       }
 
       setActionMessage(successMessages[action])
