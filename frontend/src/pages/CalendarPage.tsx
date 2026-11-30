@@ -1,3 +1,4 @@
+import { FormDrawer } from '../components/FormDrawer'
 import { translate, useLanguage, getLanguage, domainLabel } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -108,14 +109,16 @@ export function CalendarPage() {
         <button type="button" className="secondary-button" onClick={() => { setProjectFilter('all'); setAssigneeFilter('all') }}>{translate("Clear filters")}</button>
         <button type="button" className="task-action-button task-action-button--primary" onClick={() => { setCreateOpen(value => !value); setNotice(null) }}>{createOpen ? translate("Close form") : translate("New task")}</button>
       </div>
-      {createOpen && <TaskForm mode="create" session={session} projects={projects} defaultDate={rangeStart ?? selected} defaultDueDate={rangeFinish ?? selected} onCancel={() => setCreateOpen(false)} onSaved={task => {
+      {createOpen && <FormDrawer title={translate("Create task")} onClose={() => setCreateOpen(false)}>
+                  <TaskForm mode="create" session={session} projects={projects} defaultDate={rangeStart ?? selected} defaultDueDate={rangeFinish ?? selected} onCancel={() => setCreateOpen(false)} onSaved={task => {
         setTasks(current => [task, ...current]); setCreateOpen(false); setNotice('Task created.'); setRangeAnchor(null); setRangeEnd(null)
         if (task.plannedStartDate || task.dueDate) {
           const key = task.plannedStartDate || task.dueDate!
           setAnchor(parseDate(key)); setSelected(key)
         }
         setProjectFilter('all'); setAssigneeFilter('all')
-      }} />}
+      }} />
+                </FormDrawer>}
       {notice && <p role="status">{translate(notice ?? '')}</p>}
       <div className="calendar-toolbar">
         <div className="calendar-navigation">
