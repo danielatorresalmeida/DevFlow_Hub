@@ -342,7 +342,7 @@ export function ProjectsPage() {
                   <button type="button" aria-pressed={view === "cards"} onClick={() => setView("cards")}>{translate("Cards")}</button>
                   <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>{translate("List")}</button>
                 </div>
-                  <p role="status">{translate("Showing {count} of {total} projects", { count: filteredProjects.length, total: projects.length })}</p>
+                  <p role="status">{translate(projects.length === 1 ? "Showing {count} of {total} project" : "Showing {count} of {total} projects", { count: filteredProjects.length, total: projects.length })}</p>
                 </div>
                 {filteredProjects.length === 0 && (
                   <section className="dashboard-state">
@@ -355,7 +355,7 @@ export function ProjectsPage() {
                   <tbody>{filteredProjects.map(project => {
                     const progress = taskProgress.get(project.id)
                     return <tr key={project.id}><td><Link className="workspace-item-link" to={`/projects/${project.id}`}>{project.name}</Link></td>
-                      <td><span className={getStatusClassName(project.status)}>{formatStatus(project.status)}</span></td><td>{project.managerName}</td><td>{formatDate(project.endDate)}</td>
+                      <td><span className={getStatusClassName(project.status)}>{formatStatus(project.status)}</span></td><td>{project.managerId === null ? translate('Not assigned') : project.managerName}</td><td>{formatDate(project.endDate)}</td>
                       <td>{visibleTasks === null ? translate("Task progress unavailable") : !progress?.total ? translate("No visible tasks") : <div className="project-progress"><span>{progress.completed}/{progress.total}</span><progress value={progress.completed} max={progress.total} aria-label={translate("Task completion for {name}", { name: project.name })} /></div>}</td></tr>
                   })}</tbody></table></div> : <div className="projects-grid">
                   {filteredProjects.map((project) => {
@@ -391,7 +391,7 @@ export function ProjectsPage() {
                       <dl className="project-details">
                         <div>
                           <dt>{translate("Manager")}</dt>
-                          <dd>{project.managerName}</dd>
+                          <dd>{project.managerId === null ? translate('Not assigned') : project.managerName}</dd>
                         </div>
 
                         <div>
