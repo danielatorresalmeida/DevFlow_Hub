@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: proposed isolation design with guarded fixture and database-level test implemented; no public endpoint, runtime provisioning, reset or deployment implemented.
+Status: guarded fixture, database-level tests and internal lease/JDBC routing prototype implemented; no public endpoint, runtime provisioning, reset or deployment implemented.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -41,6 +41,18 @@ Why not merely create one collaborator per visitor? Global directory/program que
 ## Public fixture specification
 
 Create a separate guarded fixture for a fictional small software team (no real identities), initially with three projects (product release, API reliability, design system), multiple task statuses/priorities, dates relative to reset time, overdue and unscheduled examples, tracked time and project/task documents. Include a non-admin visitor as project owner/manager where appropriate, fictional colleagues and one restricted project for demonstrating permissions. Other fixture accounts must have unguessable non-public credentials or be unable to authenticate; no ADMIN fixture. Validate exact baseline counts, referential integrity and idempotent reset in disposable local test databases. The separate `database/public_demo_seed.sql` now implements the fixture for two explicitly allowlisted fresh slot databases. It refuses a populated slot rather than attempting an implicit reset. All six accounts are non-admin, with randomly generated passwords hashed and discarded. There are three accessible projects and one restricted project. The 17 tasks include a personal task, overdue and unscheduled examples; there are 14 memberships, eight documents and one internal programme. Attachments are intentionally absent. The GitHub Actions PostgreSQL job runs `scripts/test-public-demo-fixtures.sh` against two newly created databases, checks wrong-target and repeat refusal, baseline counts, least-privilege slot grants and independent canary writes. This is a database-level proof only; API lease routing, reset and public access are not implemented. CI results must be confirmed before treating these checks as passed.
+
+## Internal lease and JDBC routing proof
+
+The guarded fixture revision `fdee224` passed [run 203](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46504262743), including the two-database fixture, grants and independent-write checks.
+
+The next increment adds package-private, non-Spring-wired classes:
+- `DemoLeaseRegistry`: exactly two allowlisted slots, random lease/generation IDs, configurable bounded TTL and concurrent request capacity. Slots begin quarantined, allocation is atomic, expiry/revocation prevents new permits, and reset cannot begin until all permits are returned. Only the matching reset ticket can move a verified slot to READY.
+- `DemoSlotTransactions`: explicit slot selection from an acquired permit; no fallback or client-selected data source. Before executing a callback it verifies PostgreSQL database name, current role and session role. It commits or rolls back and closes the JDBC connection before releasing the permit. Callbacks must be synchronous and must not retain connections or JDBC resources.
+- `DemoLeaseRegistryTest`: startup quarantine, failed/stale reset tickets, concurrent capacity, expiry, draining, forged leases and revocation.
+- `DemoPostgresRoutingTest`: real PostgreSQL canary reads and writes, rollback, crossed data source rejection and revoked-lease rejection. Enabled only in the dedicated disposable CI script with distinct slot credentials; skipped in the normal H2 suite. The script runs the focused Maven test after verifying grants.
+
+This is an internal proof of concept, not runtime routing. No HTTP filter, JWT claims, Spring JPA/JDBC data source wiring, actual database reset, public entry point or frontend change is included. In particular, reset success is supplied by the test caller; a future trusted maintenance implementation must actually verify the seed. Production design must still establish request/transaction lifetimes, connection pool ownership, startup checks, failure handling and the single-instance or distributed lease boundary. New CI results are pending.
 
 ## Acceptance tests before any public deployment
 
