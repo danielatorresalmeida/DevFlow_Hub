@@ -1,3 +1,4 @@
+import { translate, useLanguage, getLanguage, domainLabel } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getTasks } from '../api/tasksApi'
@@ -11,12 +12,13 @@ import type { Project } from '../types/project'
 import type { Collaborator } from '../types/collaborator'
 import { addDays, calendarDays, dateKey, isOverdue, parseDate, taskOnDay } from '../utils/calendar'
 
-const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' })
-const monthTitle = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
-const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const dayNames = () => Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(getLanguage(), { weekday: 'short' }).format(new Date(2026, 10, 30 + index, 12)))
+const fullDate = () => new Intl.DateTimeFormat(getLanguage(), { dateStyle: 'full' })
+const monthTitle = () => new Intl.DateTimeFormat(getLanguage(), { month: 'long', year: 'numeric' })
+const shortDate = () => new Intl.DateTimeFormat(getLanguage(), { month: 'short', day: 'numeric', year: 'numeric' })
 
 export function CalendarPage() {
+  useLanguage()
   const { session } = useAuth()
   const [tasks, setTasks] = useState<Task[]>([])
   const [projects, setProjects] = useState<Project[]>([])
@@ -49,7 +51,7 @@ export function CalendarPage() {
           setTasks(work); setProjects(projectList); setCollaborators(people)
         }
       } catch (failure) {
-        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Calendar unavailable.')
+        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : translate("Calendar unavailable."))
       } finally {
         if (!controller.signal.aborted) setLoading(false)
       }
@@ -78,25 +80,25 @@ export function CalendarPage() {
   function taskLink(task: Task) {
     return <Link key={task.id} className={`calendar-task calendar-task--${task.status.toLowerCase().replace(/_/g, '-')}`} to={`/tasks/${task.id}`}>
       <strong>{task.title}</strong>
-      <span>{task.status.replaceAll('_', ' ')}{task.dueDate ? ` · Due ${shortDate.format(parseDate(task.dueDate))}` : ''}{isOverdue(task, today) ? ' · Overdue' : ''}</span>
+      <span>{domainLabel(task.status)}{task.dueDate ? ` · ${translate('Due {date}', { date: shortDate().format(parseDate(task.dueDate)) })}` : ''}{isOverdue(task, today) ? ` · ${translate('Overdue')}` : ''}</span>
     </Link>
   }
   return <main className="page workspace-calendar"><section className="card card--wide">
-    <AppHeader title="Calendar" description="Plan accessible tasks and keep track of their deadlines." />
-    {loading ? <p role="status">Loading calendar…</p> : error ? <section role="alert" className="dashboard-state dashboard-state--error">
-      <p>{error}</p><button className="secondary-button" type="button" onClick={() => setReload(value => value + 1)}>Try again</button>
+    <AppHeader title={translate("Calendar")} description={translate("Plan accessible tasks and keep track of their deadlines.")} />
+    {loading ? <p role="status">{translate("Loading calendar…")}</p> : error ? <section role="alert" className="dashboard-state dashboard-state--error">
+      <p>{translate(error ?? '')}</p><button className="secondary-button" type="button" onClick={() => setReload(value => value + 1)}>{translate("Try again")}</button>
     </section> : <div className="calendar-content">
       <div className="workspace-filter-bar">
-        <label>Project<select value={projectFilter} onChange={event => setProjectFilter(event.target.value)}>
-          <option value="all">All projects</option><option value="personal">Standalone tasks</option>
+        <label>{translate("Project")}<select value={projectFilter} onChange={event => setProjectFilter(event.target.value)}>
+          <option value="all">{translate("All projects")}</option><option value="personal">{translate("Standalone tasks")}</option>
           {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
         </select></label>
-        <label>Assignee<select value={assigneeFilter} onChange={event => setAssigneeFilter(event.target.value)}>
-          <option value="all">All assignees</option><option value="unassigned">Not assigned</option>
+        <label>{translate("Assignee")}<select value={assigneeFilter} onChange={event => setAssigneeFilter(event.target.value)}>
+          <option value="all">{translate("All assignees")}</option><option value="unassigned">{translate("Not assigned")}</option>
           {people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
         </select></label>
-        <button type="button" className="secondary-button" onClick={() => { setProjectFilter('all'); setAssigneeFilter('all') }}>Clear filters</button>
-        <button type="button" className="task-action-button task-action-button--primary" onClick={() => { setCreateOpen(value => !value); setNotice(null) }}>{createOpen ? 'Close form' : 'New task'}</button>
+        <button type="button" className="secondary-button" onClick={() => { setProjectFilter('all'); setAssigneeFilter('all') }}>{translate("Clear filters")}</button>
+        <button type="button" className="task-action-button task-action-button--primary" onClick={() => { setCreateOpen(value => !value); setNotice(null) }}>{createOpen ? translate("Close form") : translate("New task")}</button>
       </div>
       {createOpen && <TaskForm mode="create" session={session} projects={projects} defaultDate={selected} onCancel={() => setCreateOpen(false)} onSaved={task => {
         setTasks(current => [task, ...current]); setCreateOpen(false); setNotice('Task created.')
@@ -106,39 +108,39 @@ export function CalendarPage() {
         }
         setProjectFilter('all'); setAssigneeFilter('all')
       }} />}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{translate(notice ?? '')}</p>}
       <div className="calendar-toolbar">
         <div className="calendar-navigation">
-          <button type="button" className="secondary-button" aria-label="Previous period" onClick={() => navigate(-1)}>‹</button>
-          <button type="button" className="secondary-button" onClick={() => { setAnchor(new Date()); setSelected(dateKey(new Date())) }}>Today</button>
-          <button type="button" className="secondary-button" aria-label="Next period" onClick={() => navigate(1)}>›</button>
+          <button type="button" className="secondary-button" aria-label={translate("Previous period")} onClick={() => navigate(-1)}>‹</button>
+          <button type="button" className="secondary-button" onClick={() => { setAnchor(new Date()); setSelected(dateKey(new Date())) }}>{translate("Today")}</button>
+          <button type="button" className="secondary-button" aria-label={translate("Next period")} onClick={() => navigate(1)}>›</button>
         </div>
-        <h2>{view === 'month' ? monthTitle.format(anchor) : `${shortDate.format(days[0])} – ${shortDate.format(days[6])}`}</h2>
-        <div className="workspace-view-toggle" role="group" aria-label="Calendar view">
-          <button type="button" aria-pressed={view === 'month'} onClick={() => selectView('month')}>Month</button>
-          <button type="button" aria-pressed={view === 'week'} onClick={() => selectView('week')}>Week</button>
+        <h2>{view === 'month' ? monthTitle().format(anchor) : `${shortDate().format(days[0])} – ${shortDate().format(days[6])}`}</h2>
+        <div className="workspace-view-toggle" role="group" aria-label={translate("Calendar view")}>
+          <button type="button" aria-pressed={view === 'month'} onClick={() => selectView('month')}>{translate("Month")}</button>
+          <button type="button" aria-pressed={view === 'week'} onClick={() => selectView('week')}>{translate("Week")}</button>
         </div>
       </div>
       <div className="calendar-scroll">
-        <div className="calendar-grid" aria-label="Calendar days">
-          {dayNames.map(name => <span className="calendar-weekday" key={name}>{name}</span>)}
+        <div className="calendar-grid" aria-label={translate("Calendar days")}>
+          {dayNames().map(name => <span className="calendar-weekday" key={name}>{name}</span>)}
           {days.map(date => {
             const key = dateKey(date)
             const items = filtered.filter(task => taskOnDay(task, key))
             return <div key={key} className={`calendar-day${view === 'month' && date.getMonth() !== anchor.getMonth() ? ' calendar-day--outside' : ''}${key === selected ? ' calendar-day--selected' : ''}`}>
-              <button type="button" className="calendar-day-number" aria-label={`${fullDate.format(date)}, ${items.length} tasks`} aria-pressed={key === selected} aria-current={key === today ? 'date' : undefined} onClick={() => setSelected(key)}>{date.getDate()}</button>
+              <button type="button" className="calendar-day-number" aria-label={translate("{date}, {count} tasks", { date: fullDate().format(date), count: items.length })} aria-pressed={key === selected} aria-current={key === today ? 'date' : undefined} onClick={() => setSelected(key)}>{date.getDate()}</button>
               {items.slice(0, view === 'week' ? 6 : 2).map(task => <Link key={task.id} to={`/tasks/${task.id}`} title={task.title}
                 className={`calendar-chip calendar-task--${task.status.toLowerCase().replace(/_/g, '-')}${isOverdue(task, today) ? ' calendar-chip--overdue' : ''}`}>{task.title}</Link>)}
-              {items.length > (view === 'week' ? 6 : 2) && <button type="button" className="calendar-more" onClick={() => setSelected(key)}>+{items.length - (view === 'week' ? 6 : 2)} more</button>}
+              {items.length > (view === 'week' ? 6 : 2) && <button type="button" className="calendar-more" onClick={() => setSelected(key)}>{translate("+{count} more", { count: items.length - (view === 'week' ? 6 : 2) })}</button>}
             </div>
           })}
         </div>
       </div>
-      <p className="calendar-hint">Tasks with a date range appear on each planned day. A task with just one date appears on that day.</p>
+      <p className="calendar-hint">{translate("Tasks with a date range appear on each planned day. A task with just one date appears on that day.")}</p>
       <div className="calendar-agenda">
-        <section aria-label="Selected day"><h3>{fullDate.format(parseDate(selected))}</h3>{selectedTasks.length ? selectedTasks.map(taskLink) : <p>No tasks scheduled.</p>}</section>
-        <section aria-label="Overdue tasks"><h3>Overdue · {overdue.length}</h3>{overdue.length ? overdue.map(taskLink) : <p>No overdue tasks.</p>}</section>
-        <section aria-label="Unscheduled tasks"><h3>Unscheduled · {unscheduled.length}</h3>{unscheduled.length ? unscheduled.map(taskLink) : <p>All visible tasks have dates.</p>}</section>
+        <section aria-label={translate("Selected day")}><h3>{fullDate().format(parseDate(selected))}</h3>{selectedTasks.length ? selectedTasks.map(taskLink) : <p>{translate("No tasks scheduled.")}</p>}</section>
+        <section aria-label={translate("Overdue tasks")}><h3>{translate('Overdue')} · {overdue.length}</h3>{overdue.length ? overdue.map(taskLink) : <p>{translate("No overdue tasks.")}</p>}</section>
+        <section aria-label={translate("Unscheduled tasks")}><h3>{translate('Unscheduled')} · {unscheduled.length}</h3>{unscheduled.length ? unscheduled.map(taskLink) : <p>{translate("All visible tasks have dates.")}</p>}</section>
       </div>
     </div>}
   </section></main>
