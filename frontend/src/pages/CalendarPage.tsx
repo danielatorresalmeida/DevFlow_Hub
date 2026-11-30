@@ -10,7 +10,7 @@ import { TaskForm } from '../components/TaskForm'
 import type { Task } from '../types/task'
 import type { Project } from '../types/project'
 import type { Collaborator } from '../types/collaborator'
-import { addDays, calendarDays, dateKey, isOverdue, parseDate, taskOnDay } from '../utils/calendar'
+import { addDays, calendarDays, dateKey, isOverdue, parseDate, taskOnDay, weekSegments } from '../utils/calendar'
 
 const dayNames = () => Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(getLanguage(), { weekday: 'short' }).format(new Date(2026, 10, 30 + index, 12)))
 const fullDate = () => new Intl.DateTimeFormat(getLanguage(), { dateStyle: 'full' })
@@ -124,19 +124,32 @@ export function CalendarPage() {
       <div className="calendar-scroll">
         <div className="calendar-grid" aria-label={translate("Calendar days")}>
           {dayNames().map(name => <span className="calendar-weekday" key={name}>{name}</span>)}
-          {days.map(date => {
-            const key = dateKey(date)
-            const items = filtered.filter(task => taskOnDay(task, key))
-            return <div key={key} className={`calendar-day${view === 'month' && date.getMonth() !== anchor.getMonth() ? ' calendar-day--outside' : ''}${key === selected ? ' calendar-day--selected' : ''}`}>
-              <button type="button" className="calendar-day-number" aria-label={translate("{date}, {count} tasks", { date: fullDate().format(date), count: items.length })} aria-pressed={key === selected} aria-current={key === today ? 'date' : undefined} onClick={() => setSelected(key)}>{date.getDate()}</button>
-              {items.slice(0, view === 'week' ? 6 : 2).map(task => <Link key={task.id} to={`/tasks/${task.id}`} title={task.title}
-                className={`calendar-chip calendar-task--${task.status.toLowerCase().replace(/_/g, '-')}${isOverdue(task, today) ? ' calendar-chip--overdue' : ''}`}>{task.title}</Link>)}
-              {items.length > (view === 'week' ? 6 : 2) && <button type="button" className="calendar-more" onClick={() => setSelected(key)}>{translate("+{count} more", { count: items.length - (view === 'week' ? 6 : 2) })}</button>}
+          {Array.from({ length: days.length / 7 }, (_, index) => {
+            const week = days.slice(index * 7, index * 7 + 7)
+            const segments = weekSegments(filtered, week)
+            const lanes = Math.max(1, ...segments.map(segment => segment.lane + 1))
+            return <div key={dateKey(week[0])} className="calendar-week-row"
+              style={{ gridTemplateRows: `38px repeat(${lanes}, minmax(30px, auto)) minmax(24px, 1fr)` }}>
+              {week.map((date, column) => {
+                const key = dateKey(date)
+                const count = filtered.filter(task => taskOnDay(task, key)).length
+                return <div key={key} style={{ gridColumn: column + 1, gridRow: `1 / ${lanes + 3}` }}
+                  className={`calendar-day${view === 'month' && date.getMonth() !== anchor.getMonth() ? ' calendar-day--outside' : ''}${key === selected ? ' calendar-day--selected' : ''}`}>
+                  <button type="button" className="calendar-day-number"
+                    aria-label={translate("{date}, {count} tasks", { date: fullDate().format(date), count })}
+                    aria-pressed={key === selected} aria-current={key === today ? 'date' : undefined}
+                    onClick={() => setSelected(key)}>{date.getDate()}</button>
+                </div>
+              })}
+              {segments.map(({ task, first, last, lane, continuesBefore, continuesAfter }) =>
+                <Link key={task.id} to={`/tasks/${task.id}`} title={task.title}
+                  style={{ gridColumn: `${first + 1} / ${last + 2}`, gridRow: lane + 2 }}
+                  className={`calendar-chip calendar-range calendar-task--${task.status.toLowerCase().replace(/_/g, '-')}${isOverdue(task, today) ? ' calendar-chip--overdue' : ''}${continuesBefore ? ' calendar-range--before' : ''}${continuesAfter ? ' calendar-range--after' : ''}`}>{task.title}</Link>)}
             </div>
           })}
         </div>
       </div>
-      <p className="calendar-hint">{translate("Tasks with a date range appear on each planned day. A task with just one date appears on that day.")}</p>
+      <p className="calendar-hint">{translate("Task bars span their planned dates within each week.")}</p>
       <div className="calendar-agenda">
         <section aria-label={translate("Selected day")}><h3>{fullDate().format(parseDate(selected))}</h3>{selectedTasks.length ? selectedTasks.map(taskLink) : <p>{translate("No tasks scheduled.")}</p>}</section>
         <section aria-label={translate("Overdue tasks")}><h3>{translate('Overdue')} · {overdue.length}</h3>{overdue.length ? overdue.map(taskLink) : <p>{translate("No overdue tasks.")}</p>}</section>
