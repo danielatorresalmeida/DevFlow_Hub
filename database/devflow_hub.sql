@@ -375,6 +375,14 @@ CREATE INDEX IF NOT EXISTS
     );
 
 
+-- Task planning: nullable dates preserve existing tasks.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS planned_start_date DATE;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS due_date DATE;
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_planned_dates_check;
+ALTER TABLE tasks ADD CONSTRAINT tasks_planned_dates_check
+    CHECK (planned_start_date IS NULL OR due_date IS NULL OR due_date >= planned_start_date);
+CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
+
 -- 7. Managed attachment lifecycle (only server-generated upload keys).
 CREATE TABLE IF NOT EXISTS attachment_cleanup_queue (
     storage_key VARCHAR(500) PRIMARY KEY,
