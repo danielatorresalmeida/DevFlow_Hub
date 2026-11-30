@@ -347,4 +347,21 @@ jobs:
           assert request(path, tokens['manager'], {'status': 'COMPLETED'}, method='PATCH')['status'] == 'COMPLETED'
           assert request(f'/api/tasks/{tid}', owner)['status'] == 'COMPLETED'
           print('All PostgreSQL task board status checks passed.')
+
+          planning = {key: task[key] for key in ('title', 'description', 'priority', 'projectId', 'assigneeId')}
+          planning.update(status='COMPLETED', plannedStartDate='2027-01-10', dueDate='2027-01-12')
+          task_path = f'/api/tasks/{tid}'
+          request(task_path, tokens['viewer'], planning, expected=403, method='PUT')
+          request(task_path, tokens['outsider'], planning, expected=404, method='PUT')
+          request(task_path, owner, dict(planning, dueDate='2027-01-09'), expected=400, method='PUT')
+          result = request(task_path, owner, planning, method='PUT')
+          assert result['plannedStartDate'] == '2027-01-10' and result['dueDate'] == '2027-01-12'
+          changed = request(path, owner, {'status': 'REVIEW'}, method='PATCH')
+          assert changed['plannedStartDate'] == '2027-01-10' and changed['dueDate'] == '2027-01-12'
+          stored = request(task_path, tokens['viewer'])
+          assert stored['dueDate'] == '2027-01-12'
+          request(task_path, owner, dict(planning, plannedStartDate=None, dueDate=None), method='PUT')
+          stored = request(task_path, owner)
+          assert stored['plannedStartDate'] is None and stored['dueDate'] is None
+          print('All PostgreSQL task planning checks passed.')
           PY
