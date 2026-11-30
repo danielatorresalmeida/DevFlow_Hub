@@ -1,3 +1,4 @@
+import { FormDrawer } from '../components/FormDrawer'
 import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -400,7 +401,8 @@ export function TasksPage() {
           {!isLoading &&
             !errorMessage &&
             isCreateOpen && (
-              <TaskForm
+              <FormDrawer title={translate("Create task")} onClose={() => setIsCreateOpen(false)}>
+                  <TaskForm
                 mode="create"
                 session={session}
                 projects={projects}
@@ -411,6 +413,7 @@ export function TasksPage() {
                   setIsCreateOpen(false)
                 }}
               />
+                </FormDrawer>
             )}
 
           {moveError && <p className="form-error" role="alert">{translate(moveError ?? '')}</p>}
