@@ -361,5 +361,6 @@ export const portuguese: Record<string, string> = {
   "timer": "temporizador",
   "timers": "temporizadores",
   "{count} active timer": "{count} temporizador ativo",
-  "{count} active timers": "{count} temporizadores ativos"
+  "{count} active timers": "{count} temporizadores ativos",
+  "Task bars span their planned dates within each week.": "As barras das tarefas abrangem as datas planeadas em cada semana."
 }
