@@ -20,6 +20,10 @@ import org.springframework.security.oauth2.jwt.Jwt;
  * rate limits and the HTTP security chain must be wired separately.
  */
 final class DemoSessionAccess {
+    static final class BudgetExceeded extends RuntimeException {
+        BudgetExceeded() { super("Demo session request limit reached"); }
+    }
+
     private final DemoLeaseRegistry registry;
     private final DemoRoutingDataSource router;
     private final DemoSessionTokens tokens;
@@ -60,7 +64,30 @@ final class DemoSessionAccess {
 
     <T> T inAuthenticatedSession(String token, BiFunction<Jwt, AuthenticatedCollaboratorResponse, T> work) {
         Objects.requireNonNull(work);
+        return inVerifiedSession(tokens.verify(token), work);
+    }
+
+    <T> T inHttpSession(String token, boolean write, BiFunction<Jwt, AuthenticatedCollaboratorResponse, T> work) {
+        Objects.requireNonNull(work);
         var verified = tokens.verify(token);
+        switch (registry.charge(verified.identity().lease(), write)) {
+            case UNAVAILABLE -> throw new DemoRoutingDataSource.LeaseUnavailable();
+            case LIMIT_REACHED -> throw new BudgetExceeded();
+            case ACCEPTED -> { return inVerifiedSession(verified, work); }
+        }
+        throw new IllegalStateException("Unknown demo request budget state");
+    }
+
+    void endSession(String token) {
+        var verified = tokens.verify(token);
+        inVerifiedSession(verified, (jwt, visitor) -> {
+            if (!registry.revoke(verified.identity().lease())) throw new DemoRoutingDataSource.LeaseUnavailable();
+            return null;
+        });
+    }
+
+    private <T> T inVerifiedSession(DemoSessionTokens.Verified verified,
+                                    BiFunction<Jwt, AuthenticatedCollaboratorResponse, T> work) {
         var identity = verified.identity();
         return router.inLease(identity.lease(), () -> {
             var visitor = visitor();
