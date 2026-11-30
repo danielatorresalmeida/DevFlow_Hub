@@ -4,9 +4,9 @@ Frontend React do DevFlow Hub, responsável pela autenticação do utilizador, n
 
 ## Tecnologias
 
-- React 19.2.8 (versão bloqueada em `package-lock.json`)
-- TypeScript 6.0.3 (versão bloqueada em `package-lock.json`)
-- Vite 8.1.5 (versão bloqueada em `package-lock.json`)
+- React (versão exata em `package-lock.json`)
+- TypeScript
+- Vite
 - React Router 8.3.0
 - Fetch API nativa
 - ESLint
@@ -91,12 +91,6 @@ frontend/src/
 
 ```powershell
 Set-Location ".\frontend"
-npm install
-```
-
-Para uma instalação reproduzível baseada no `package-lock.json`:
-
-```powershell
 npm ci
 ```
 
@@ -152,7 +146,7 @@ npm test
 npm run build
 ```
 
-Na validação realizada em 29/07/2026:
+Na validação local de 30/11/2026, após a atualização das dependências:
 
 ```text
 Test Files: 12 passed
