@@ -654,9 +654,7 @@ export function ProjectDetailPage() {
 
                     <span className="project-task-count">
                       {projectTasks.length}{' '}
-                      {projectTasks.length === 1
-                        ? 'task'
-                        : 'tasks'}
+                      {translate(projectTasks.length === 1 ? 'task' : 'tasks')}
                     </span>
                   </div>
 
