@@ -32,6 +32,14 @@ export function CalendarPage() {
   const [projectFilter, setProjectFilter] = useState('all')
   const [assigneeFilter, setAssigneeFilter] = useState('all')
   const [createOpen, setCreateOpen] = useState(false)
+  const [rangeAnchor, setRangeAnchor] = useState<string | null>(null)
+  const [rangeEnd, setRangeEnd] = useState<string | null>(null)
+  const rangeStart = rangeAnchor && rangeEnd ? [rangeAnchor, rangeEnd].sort()[0] : null
+  const rangeFinish = rangeAnchor && rangeEnd ? [rangeAnchor, rangeEnd].sort()[1] : null
+  function selectDay(key: string) {
+    setSelected(key)
+    if (rangeAnchor !== null) setRangeEnd(key)
+  }
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -100,8 +108,8 @@ export function CalendarPage() {
         <button type="button" className="secondary-button" onClick={() => { setProjectFilter('all'); setAssigneeFilter('all') }}>{translate("Clear filters")}</button>
         <button type="button" className="task-action-button task-action-button--primary" onClick={() => { setCreateOpen(value => !value); setNotice(null) }}>{createOpen ? translate("Close form") : translate("New task")}</button>
       </div>
-      {createOpen && <TaskForm mode="create" session={session} projects={projects} defaultDate={selected} onCancel={() => setCreateOpen(false)} onSaved={task => {
-        setTasks(current => [task, ...current]); setCreateOpen(false); setNotice('Task created.')
+      {createOpen && <TaskForm mode="create" session={session} projects={projects} defaultDate={rangeStart ?? selected} defaultDueDate={rangeFinish ?? selected} onCancel={() => setCreateOpen(false)} onSaved={task => {
+        setTasks(current => [task, ...current]); setCreateOpen(false); setNotice('Task created.'); setRangeAnchor(null); setRangeEnd(null)
         if (task.plannedStartDate || task.dueDate) {
           const key = task.plannedStartDate || task.dueDate!
           setAnchor(parseDate(key)); setSelected(key)
@@ -121,9 +129,18 @@ export function CalendarPage() {
           <button type="button" aria-pressed={view === 'week'} onClick={() => selectView('week')}>{translate("Week")}</button>
         </div>
       </div>
+      <div className="calendar-range-toolbar">
+        <button type="button" className="secondary-button" disabled={createOpen} aria-pressed={rangeAnchor !== null} onClick={() => {
+          if (rangeAnchor === null) { setRangeAnchor(selected); setRangeEnd(null) }
+          else { setRangeAnchor(null); setRangeEnd(null) }
+        }}>{translate(rangeAnchor === null ? "Select date range" : "Cancel range")}</button>
+        {rangeAnchor !== null && rangeEnd === null && <p role="status">{translate("Choose the last day of the range.")}</p>}
+        {rangeStart && rangeFinish && <><p role="status">{translate("Selected range")}: {shortDate().format(parseDate(rangeStart))} – {shortDate().format(parseDate(rangeFinish))}</p>
+          <button type="button" className="task-action-button task-action-button--primary" disabled={createOpen} onClick={() => setCreateOpen(true)}>{translate("Create task in range")}</button></>}
+      </div>
       <div className="calendar-scroll">
         <div className="calendar-grid" aria-label={translate("Calendar days")}>
-          {dayNames().map(name => <span className="calendar-weekday" key={name}>{name}</span>)}
+          {dayNames().map((name, index) => <span className={`calendar-weekday${index >= 5 ? " calendar-weekday--weekend" : ""}`} key={name}>{name}</span>)}
           {Array.from({ length: days.length / 7 }, (_, index) => {
             const week = days.slice(index * 7, index * 7 + 7)
             const segments = weekSegments(filtered, week)
@@ -134,11 +151,11 @@ export function CalendarPage() {
                 const key = dateKey(date)
                 const count = filtered.filter(task => taskOnDay(task, key)).length
                 return <div key={key} style={{ gridColumn: column + 1, gridRow: `1 / ${lanes + 3}` }}
-                  className={`calendar-day${view === 'month' && date.getMonth() !== anchor.getMonth() ? ' calendar-day--outside' : ''}${key === selected ? ' calendar-day--selected' : ''}`}>
+                  className={`calendar-day${view === 'month' && date.getMonth() !== anchor.getMonth() ? ' calendar-day--outside' : ''}${key === selected ? ' calendar-day--selected' : ''}${column >= 5 ? ' calendar-day--weekend' : ''}${rangeStart && rangeFinish && key >= rangeStart && key <= rangeFinish ? ' calendar-day--range' : ''}`}>
                   <button type="button" className="calendar-day-number"
                     aria-label={translate("{date}, {count} tasks", { date: fullDate().format(date), count })}
                     aria-pressed={key === selected} aria-current={key === today ? 'date' : undefined}
-                    onClick={() => setSelected(key)}>{date.getDate()}</button>
+                    onClick={() => selectDay(key)}>{date.getDate()}</button>
                 </div>
               })}
               {segments.map(({ task, first, last, lane, continuesBefore, continuesAfter }) =>
