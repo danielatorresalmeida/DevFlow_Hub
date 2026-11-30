@@ -146,6 +146,10 @@ jobs:
           FROM documents WHERE title = 'Architecture notes';
           SQL
 
+      - name: Verify isolated public demo fixtures
+        shell: bash
+        run: bash scripts/test-public-demo-fixtures.sh
+
       - name: Package backend
         working-directory: backend
         run: |
