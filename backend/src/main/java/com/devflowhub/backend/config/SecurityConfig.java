@@ -1,6 +1,8 @@
 package com.devflowhub.backend.config;
 
 import com.devflowhub.backend.security.ApiAuthenticationEntryPoint;
+import com.devflowhub.backend.security.SensitiveRequestLimitFilter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -32,6 +34,7 @@ public class SecurityConfig {
                         .anyRequest()
                         .authenticated()
                 )
+                .addFilterAfter(new SensitiveRequestLimitFilter(), BearerTokenAuthenticationFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint)
                 )
