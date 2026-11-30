@@ -1,3 +1,4 @@
+import { translate, useLanguage } from '../i18n/language'
 import {
   useState,
   type FormEvent,
@@ -56,13 +57,13 @@ const roleOrder: Record<ProjectMembershipRole, number> = {
 }
 
 function formatRole(role: string): string {
-  return role
+  return translate(role
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function sortMembers(
@@ -105,6 +106,7 @@ function ProjectMemberRow({
   onMemberRemoved,
   onMessage,
 }: ProjectMemberRowProps) {
+  useLanguage()
   const assignableRoles =
     getAssignableProjectMembershipRoles(actorRole)
 
@@ -258,7 +260,7 @@ function ProjectMemberRow({
                   selectedRole === member.role
                 }
               >
-                Save role
+                {translate("Save role")}
               </button>
 
               <button
@@ -269,7 +271,7 @@ function ProjectMemberRow({
                 }}
                 disabled={isBusy}
               >
-                Remove member
+                {translate("Remove member")}
               </button>
             </div>
           </div>
@@ -294,7 +296,7 @@ function ProjectMemberRow({
         !isCurrentProjectManager &&
         !canManageTarget && (
           <p className="project-member-note">
-            Your role cannot manage this membership.
+            {translate("Your role cannot manage this membership.")}
           </p>
         )}
     </article>
@@ -309,6 +311,7 @@ export function ProjectMembersPanel({
   members,
   onMembersChange,
 }: ProjectMembersPanelProps) {
+  useLanguage()
   const actorRole =
     members.find((member) => (
       member.collaboratorId ===
@@ -373,7 +376,7 @@ export function ProjectMembersPanel({
     ) {
       setMessage({
         type: 'error',
-        text: 'Select a collaborator and an allowed membership role.',
+        text: translate("Select a collaborator and an allowed membership role."),
       })
       return
     }
@@ -417,8 +420,8 @@ export function ProjectMembersPanel({
     <section className="project-members-panel">
       <div className="project-detail-section-heading">
         <div>
-          <p className="eyebrow">Project access</p>
-          <h2>Members</h2>
+          <p className="eyebrow">{translate("Project access")}</p>
+          <h2>{translate("Members")}</h2>
         </div>
 
         <span className="project-member-count">
@@ -434,7 +437,7 @@ export function ProjectMembersPanel({
         >
           <div className="project-member-form-heading">
             <div>
-              <h3>Add member</h3>
+              <h3>{translate("Add member")}</h3>
               <p>
                 Add an active collaborator with an allowed
                 project role.
@@ -448,7 +451,7 @@ export function ProjectMembersPanel({
 
           <div className="project-member-form-grid">
             <label className="project-member-field">
-              <span>Collaborator</span>
+              <span>{translate("Collaborator")}</span>
               <select
                 value={selectedCollaboratorId}
                 onChange={(event) => {
@@ -463,8 +466,8 @@ export function ProjectMembersPanel({
               >
                 <option value="">
                   {availableCollaborators.length === 0
-                    ? 'No collaborators available'
-                    : 'Select a collaborator'}
+                    ? translate("No collaborators available")
+                    : translate("Select a collaborator")}
                 </option>
 
                 {availableCollaborators.map(
@@ -481,7 +484,7 @@ export function ProjectMembersPanel({
             </label>
 
             <label className="project-member-field">
-              <span>Membership role</span>
+              <span>{translate("Membership role")}</span>
               <select
                 value={selectedRole}
                 onChange={(event) => {
@@ -509,7 +512,7 @@ export function ProjectMembersPanel({
                 availableCollaborators.length === 0
               }
             >
-              {isBusy ? 'Saving...' : 'Add member'}
+              {isBusy ? translate("Saving...") : translate("Add member")}
             </button>
           </div>
         </form>
@@ -517,7 +520,7 @@ export function ProjectMembersPanel({
 
       {!canManage && (
         <section className="project-members-readonly">
-          <strong>Read-only access</strong>
+          <strong>{translate("Read-only access")}</strong>
           <p>
             Your project membership allows you to view the
             member list, but not to change it.
