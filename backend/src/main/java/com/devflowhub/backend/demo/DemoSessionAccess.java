@@ -11,6 +11,8 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.BiFunction;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
  * Internal authentication boundary for the synchronous demo prototype.
@@ -53,13 +55,19 @@ final class DemoSessionAccess {
 
     <T> T inSession(String token, Function<AuthenticatedCollaboratorResponse, T> work) {
         Objects.requireNonNull(work);
-        var identity = tokens.decode(token);
+        return inAuthenticatedSession(token, (jwt, visitor) -> work.apply(visitor));
+    }
+
+    <T> T inAuthenticatedSession(String token, BiFunction<Jwt, AuthenticatedCollaboratorResponse, T> work) {
+        Objects.requireNonNull(work);
+        var verified = tokens.verify(token);
+        var identity = verified.identity();
         return router.inLease(identity.lease(), () -> {
             var visitor = visitor();
             if (visitor.id().longValue() != identity.collaboratorId()) {
                 throw new JwtException("Invalid demo visitor");
             }
-            return work.apply(visitor);
+            return work.apply(verified.jwt(), visitor);
         });
     }
 
