@@ -41,3 +41,9 @@ export function deleteDocument(id: number, session: AuthSession) {
 export function getAttachments(id: number, session: AuthSession, signal?: AbortSignal) {
   return apiRequest<AttachmentMetadata[]>(`/api/documents/${id}/attachments`, { method: 'GET', signal }, session)
 }
+
+export function uploadAttachment(id: number, file: File, session: AuthSession) {
+  const form = new FormData()
+  form.append('file', file)
+  return apiRequest<AttachmentMetadata>(`/api/documents/${id}/attachments`, { method: 'POST', body: form }, session)
+}
