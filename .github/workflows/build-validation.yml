@@ -365,3 +365,112 @@ jobs:
           assert stored['plannedStartDate'] is None and stored['dueDate'] is None
           print('All PostgreSQL task planning checks passed.')
           PY
+
+  browser:
+    name: Browser QA (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: devflow_demo
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d devflow_demo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: local-ci-only
+      PGDATABASE: devflow_demo
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/devflow_demo
+      DB_USERNAME: postgres
+      DB_PASSWORD: local-ci-only
+      DEVFLOW_BOOTSTRAP_ADMIN_ENABLED: 'false'
+      ATTACHMENT_FILE_MODE: trusted-local
+      PORT: '8080'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser QA tools
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/browser-qa" --no-save --ignore-scripts axe-core@4.10.3
+      - name: Initialise disposable database
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 -f database/devflow_hub.sql
+          psql -v ON_ERROR_STOP=1 -f database/demo_seed.sql
+      - name: Build backend
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          ./mvnw --batch-mode -DskipTests package
+      - name: Build and audit frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
+          npm run build
+      - name: Browser journeys and accessibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JWT_SECRET="$(openssl rand -base64 32)"
+          export OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY="$RUNNER_TEMP/qa-storage"
+          export QA_OUTPUT="$RUNNER_TEMP/qa-report"
+          export AXE_SCRIPT="$RUNNER_TEMP/browser-qa/node_modules/axe-core/axe.min.js"
+          mkdir -p "$QA_OUTPUT"
+          java -jar backend/target/devflow-hub.jar > "$RUNNER_TEMP/qa-api.log" 2>&1 &
+          api_pid=$!
+          (cd frontend && exec npm run preview -- --host 127.0.0.1 --port 4173 --strictPort) > "$RUNNER_TEMP/qa-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for i in {1..90}; do
+            if ! kill -0 "$api_pid" "$web_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/qa-api.log" "$RUNNER_TEMP/qa-web.log"
+              exit 1
+            fi
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/api/projects || true)" = 401 ]; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/qa-api.log" "$RUNNER_TEMP/qa-web.log"
+            exit 1
+          fi
+          python scripts/browser-qa.py
+      - name: Upload screenshots and accessibility report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devflow-browser-qa
+          path: ${{ runner.temp }}/qa-report/
+          if-no-files-found: warn
+          retention-days: 7
