@@ -47,6 +47,7 @@ interface ProjectMemberRowProps {
 type ActionMessage = {
   type: 'success' | 'error'
   text: string
+  values?: Record<string, string | number>
 }
 
 const roleOrder: Record<ProjectMembershipRole, number> = {
@@ -156,7 +157,8 @@ function ProjectMemberRow({
 
       onMessage({
         type: 'success',
-        text: translate("{name}'s role was updated.", { name: updatedMember.collaboratorName }),
+        text: "{name}'s role was updated.",
+        values: { name: updatedMember.collaboratorName },
       })
     } catch (error) {
       onMessage({
@@ -192,7 +194,8 @@ function ProjectMemberRow({
       onMemberRemoved(member.collaboratorId)
       onMessage({
         type: 'success',
-        text: translate('{name} was removed from the project.', { name: member.collaboratorName }),
+        text: '{name} was removed from the project.',
+        values: { name: member.collaboratorName },
       })
     } catch (error) {
       onMessage({
@@ -374,7 +377,7 @@ export function ProjectMembersPanel({
     ) {
       setMessage({
         type: 'error',
-        text: translate("Select a collaborator and an allowed membership role."),
+        text: "Select a collaborator and an allowed membership role.",
       })
       return
     }
@@ -399,7 +402,8 @@ export function ProjectMembersPanel({
       setSelectedCollaboratorId('')
       setMessage({
         type: 'success',
-        text: translate('{name} was added to the project.', { name: addedMember.collaboratorName }),
+        text: '{name} was added to the project.',
+        values: { name: addedMember.collaboratorName },
       })
     } catch (error) {
       setMessage({
@@ -533,7 +537,7 @@ export function ProjectMembersPanel({
           }
           role={message.type === 'error' ? 'alert' : 'status'}
         >
-          {translate(message.text)}
+          {translate(message.text, message.values)}
         </p>
       )}
 
