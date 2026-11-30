@@ -1,6 +1,10 @@
 ﻿import type { AuthSession, LoginResponse } from '../types/auth'
 
-const STORAGE_KEY = 'devflow.auth.session'
+import { isDemoMode } from '../api/demoApi'
+
+function storageKey(): string {
+  return isDemoMode() ? 'devflow.demo.session' : 'devflow.auth.session'
+}
 
 export function createAuthSession(
   response: LoginResponse,
@@ -14,15 +18,15 @@ export function createAuthSession(
 }
 
 export function saveAuthSession(session: AuthSession): void {
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+  sessionStorage.setItem(storageKey(), JSON.stringify(session))
 }
 
 export function clearAuthSession(): void {
-  sessionStorage.removeItem(STORAGE_KEY)
+  sessionStorage.removeItem(storageKey())
 }
 
 export function readAuthSession(): AuthSession | null {
-  const storedSession = sessionStorage.getItem(STORAGE_KEY)
+  const storedSession = sessionStorage.getItem(storageKey())
 
   if (!storedSession) {
     return null
