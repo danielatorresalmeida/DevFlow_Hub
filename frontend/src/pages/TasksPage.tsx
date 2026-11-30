@@ -146,7 +146,7 @@ export function TasksPage() {
     useState(false)
   const [defaultStatus, setDefaultStatus] = useState<TaskStatus>('PENDING')
   const [operationMessage, setOperationMessage] =
-    useState<string | null>(null)
+    useState<{ id: number; status?: TaskStatus } | null>(null)
 
   const [view, setView] = useState<'list' | 'board'>('board')
   const [query, setQuery] = useState('')
@@ -335,7 +335,7 @@ export function TasksPage() {
       const updated = await changeTaskStatus(task.id, status, session)
       setTasks((current) => current.map((item) => item.id === updated.id
         ? createTaskListItem(updated, projectNames, collaboratorNames) : item))
-      setOperationMessage(translate('Task #{id} moved to {status}.', { id: updated.id, status: formatLabel(updated.status) }))
+      setOperationMessage({ id: updated.id, status: updated.status })
     } catch (error) {
       setMoveError(error instanceof Error ? error.message : translate("The task could not be moved."))
       if (error instanceof ApiClientError && (error.status === 403 || error.status === 404)) {
@@ -361,9 +361,7 @@ export function TasksPage() {
 
     setTasks((current) => [item, ...current])
     setIsCreateOpen(false)
-    setOperationMessage(
-      translate('Task #{id} was created.', { id: task.id }),
-    )
+    setOperationMessage({ id: task.id })
     setCurrentTime(Date.now())
   }
 
@@ -419,7 +417,9 @@ export function TasksPage() {
           {moveError && <p className="form-error" role="alert">{translate(moveError ?? '')}</p>}
           {operationMessage && (
             <p className="task-action-message task-action-message--success">
-              {operationMessage}
+              {operationMessage.status
+                ? translate('Task #{id} moved to {status}.', { id: operationMessage.id, status: formatLabel(operationMessage.status) })
+                : translate('Task #{id} was created.', { id: operationMessage.id })}
             </p>
           )}
 
