@@ -154,7 +154,7 @@ npm audit
 npm audit --omit=dev
 ```
 
-Local validation on 30 November 2026 for the development candidate: 292 backend tests (H2), 53 frontend tests, lint and production build passed. npm reported zero known vulnerabilities after the lockfile update. This is not a comprehensive security audit. Workspace revision run 112 passed backend, frontend and PostgreSQL checks, including attachment lifecycle and simulated scanner replies. Calendar revision run 124 passed backend, frontend and PostgreSQL. Appearance revision run 130 passed backend, frontend and PostgreSQL. Latest language checks and protected-branch integration remain pending.
+Verified baseline on 30 November 2026: [GitHub Actions run 191](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46490028564) at commit `c004318` passed 297 backend tests, 86 frontend tests across 21 files, lint, production build, PostgreSQL integration and Browser QA (Chromium). The browser job captured 22 screens with zero recorded findings and zero page errors. npm audit reported zero known vulnerabilities at the time. This is not a comprehensive security audit or WCAG certification. Subsequent changes, human review and protected-branch integration require their own validation.
 
 For the PostgreSQL walkthrough and scripts see [local demo](docs/DEMO.md). Historical Phase 2 evidence: [validation notes](docs/phase2-validation.md).
 
