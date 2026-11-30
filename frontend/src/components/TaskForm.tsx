@@ -26,6 +26,7 @@ interface TaskFormProps {
   session: AuthSession
   projects: Project[]
   initialTask?: Task
+  defaultDate?: string
   onSaved: (task: Task) => void
   onCancel: () => void
 }
@@ -67,6 +68,7 @@ function formatLabel(value: string): string {
 function createInitialValues(
   session: AuthSession,
   initialTask?: Task,
+  defaultDate?: string,
 ): TaskFormValues {
   if (initialTask) {
     return {
@@ -84,8 +86,8 @@ function createInitialValues(
   }
 
   return {
-    plannedStartDate: '',
-    dueDate: '',
+    plannedStartDate: defaultDate ?? '',
+    dueDate: defaultDate ?? '',
     title: '',
     description: '',
     status: 'PENDING',
@@ -108,11 +110,12 @@ export function TaskForm({
   session,
   projects,
   initialTask,
+  defaultDate,
   onSaved,
   onCancel,
 }: TaskFormProps) {
   const [values, setValues] = useState(
-    () => createInitialValues(session, initialTask),
+    () => createInitialValues(session, initialTask, defaultDate),
   )
   const [projectMembers, setProjectMembers] =
     useState<ProjectMember[]>([])
