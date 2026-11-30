@@ -50,3 +50,10 @@ coverage/
 release/
 DevFlow_Hub_Entrega.zip
 devflow-hub.jar
+
+# Runtime data and locally stored objects (never publish)
+/backend/data/
+/data/object-storage/
+**/dist-ssr/
+**/coverage/
+*.log
