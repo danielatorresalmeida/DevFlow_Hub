@@ -1,0 +1,77 @@
+package com.devflowhub.backend.demo;
+
+import com.devflowhub.backend.domain.SystemRole;
+import com.devflowhub.backend.dto.AuthenticatedCollaboratorResponse;
+import com.devflowhub.backend.dto.LoginResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.JwtException;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+
+/**
+ * Internal authentication boundary for the synchronous demo prototype.
+ * Not a Spring bean or public controller. Allocation and reset orchestration,
+ * rate limits and the HTTP security chain must be wired separately.
+ */
+final class DemoSessionAccess {
+    private final DemoLeaseRegistry registry;
+    private final DemoRoutingDataSource router;
+    private final DemoSessionTokens tokens;
+    private final JdbcTemplate jdbc;
+    private final Clock clock;
+
+    DemoSessionAccess(DemoLeaseRegistry registry, DemoRoutingDataSource router,
+                      DemoSessionTokens tokens, Clock clock) {
+        this.registry = Objects.requireNonNull(registry);
+        this.router = Objects.requireNonNull(router);
+        this.tokens = Objects.requireNonNull(tokens);
+        this.clock = Objects.requireNonNull(clock);
+        this.jdbc = new JdbcTemplate(router);
+    }
+
+    Optional<LoginResponse> allocate() {
+        var allocation = registry.allocate();
+        if (allocation.isEmpty()) return Optional.empty();
+        var lease = allocation.orElseThrow();
+        try {
+            return Optional.of(router.inLease(lease, () -> {
+                var visitor = visitor();
+                String token = tokens.issue(lease, visitor.id());
+                long seconds = Duration.between(clock.instant(), lease.expiresAt()).toSeconds();
+                if (seconds <= 0) throw new JwtException("Demo session expired");
+                return new LoginResponse(token, "Bearer", seconds, visitor);
+            }));
+        } catch (RuntimeException | Error failure) {
+            registry.revoke(lease);
+            throw failure;
+        }
+    }
+
+    <T> T inSession(String token, Function<AuthenticatedCollaboratorResponse, T> work) {
+        Objects.requireNonNull(work);
+        var identity = tokens.decode(token);
+        return router.inLease(identity.lease(), () -> {
+            var visitor = visitor();
+            if (visitor.id().longValue() != identity.collaboratorId()) {
+                throw new JwtException("Invalid demo visitor");
+            }
+            return work.apply(visitor);
+        });
+    }
+
+    private AuthenticatedCollaboratorResponse visitor() {
+        var rows = jdbc.query("""
+                SELECT id, name, email, role FROM collaborators
+                WHERE email = ? AND active = TRUE AND system_role = 'USER'
+                """, (rs, row) -> new AuthenticatedCollaboratorResponse(
+                rs.getLong("id"), rs.getString("name"), rs.getString("email"),
+                rs.getString("role"), SystemRole.USER, true),
+                "visitor@workspace.example");
+        if (rows.size() != 1) throw new JwtException("Demo visitor unavailable");
+        return rows.getFirst();
+    }
+}
