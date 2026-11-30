@@ -156,7 +156,7 @@ function ProjectMemberRow({
 
       onMessage({
         type: 'success',
-        text: `${updatedMember.collaboratorName}'s role was updated.`,
+        text: translate("{name}'s role was updated.", { name: updatedMember.collaboratorName }),
       })
     } catch (error) {
       onMessage({
@@ -173,7 +173,7 @@ function ProjectMemberRow({
 
   async function handleRemove() {
     const confirmed = window.confirm(
-      `Remove ${member.collaboratorName} from this project?`,
+      translate('Remove {name} from this project?', { name: member.collaboratorName }),
     )
 
     if (!confirmed) {
@@ -192,7 +192,7 @@ function ProjectMemberRow({
       onMemberRemoved(member.collaboratorId)
       onMessage({
         type: 'success',
-        text: `${member.collaboratorName} was removed from the project.`,
+        text: translate('{name} was removed from the project.', { name: member.collaboratorName }),
       })
     } catch (error) {
       onMessage({
@@ -228,7 +228,7 @@ function ProjectMemberRow({
           <div className="project-member-actions">
             <label className="project-member-field">
               <span>
-                Role for {member.collaboratorName}
+                {translate("Role for")} {member.collaboratorName}
               </span>
               <select
                 value={selectedRole}
@@ -279,16 +279,14 @@ function ProjectMemberRow({
 
       {member.role === 'OWNER' && (
         <p className="project-member-note">
-          Project ownership is managed through the dedicated
-          ownership transfer operation.
+          {translate("Project ownership is managed through the dedicated ownership transfer operation.")}
         </p>
       )}
 
       {member.role !== 'OWNER' &&
         isCurrentProjectManager && (
           <p className="project-member-note">
-            Select another project manager before removing or
-            demoting this member.
+            {translate("Select another project manager before removing or demoting this member.")}
           </p>
         )}
 
@@ -401,7 +399,7 @@ export function ProjectMembersPanel({
       setSelectedCollaboratorId('')
       setMessage({
         type: 'success',
-        text: `${addedMember.collaboratorName} was added to the project.`,
+        text: translate('{name} was added to the project.', { name: addedMember.collaboratorName }),
       })
     } catch (error) {
       setMessage({
@@ -439,13 +437,12 @@ export function ProjectMembersPanel({
             <div>
               <h3>{translate("Add member")}</h3>
               <p>
-                Add an active collaborator with an allowed
-                project role.
+                {translate("Add an active collaborator with an allowed project role.")}
               </p>
             </div>
 
             <span className="membership-role-badge">
-              Your role: {formatRole(actorRole ?? '')}
+              {translate("Your role:")} {formatRole(actorRole ?? '')}
             </span>
           </div>
 
@@ -522,8 +519,7 @@ export function ProjectMembersPanel({
         <section className="project-members-readonly">
           <strong>{translate("Read-only access")}</strong>
           <p>
-            Your project membership allows you to view the
-            member list, but not to change it.
+            {translate("Your project membership allows you to view the member list, but not to change it.")}
           </p>
         </section>
       )}
@@ -537,7 +533,7 @@ export function ProjectMembersPanel({
           }
           role={message.type === 'error' ? 'alert' : 'status'}
         >
-          {message.text}
+          {translate(message.text)}
         </p>
       )}
 
