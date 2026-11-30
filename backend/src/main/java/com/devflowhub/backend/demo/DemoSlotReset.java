@@ -71,6 +71,14 @@ final class DemoSlotReset {
                     statement.execute("SET LOCAL search_path = pg_catalog, public");
                 }
                 verifyTarget(connection, slot, target.marker());
+                // Serialise reset transactions in this database, even across processes.
+                // This is not a process-wide lease lock; hosted runtime still needs exclusive ownership.
+                try (var statement = connection.createStatement();
+                     var rows = statement.executeQuery("SELECT pg_try_advisory_xact_lock(483917603)")) {
+                    if (!rows.next() || !rows.getBoolean(1)) {
+                        throw new SQLException("Another demo reset transaction is active");
+                    }
+                }
                 try (var statement = connection.createStatement()) {
                     statement.execute("LOCK TABLE " + TABLES + " IN ACCESS EXCLUSIVE MODE");
                     // Unexpected attachment state must be investigated, not silently discarded.
