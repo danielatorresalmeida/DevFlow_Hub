@@ -10,6 +10,10 @@ import java.sql.SQLException;
  * This is not a distributed fencing protocol.
  */
 final class DemoExclusiveOwnership implements AutoCloseable {
+    static final class OwnershipUnavailable extends IllegalStateException {
+        OwnershipUnavailable() { super("Demo runtime ownership unavailable"); }
+    }
+
     private final Connection a;
     private final Connection b;
     private boolean failed;
@@ -50,7 +54,7 @@ final class DemoExclusiveOwnership implements AutoCloseable {
                 failed = true;
             }
         }
-        if (failed) throw new IllegalStateException("Demo runtime ownership unavailable");
+        if (failed) throw new OwnershipUnavailable();
     }
 
     @Override
