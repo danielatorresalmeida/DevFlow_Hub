@@ -1,0 +1,62 @@
+# Public demo: isolation audit and architecture decision
+
+Status: proposed design; no public endpoint, provisioning, reset or deployment implemented.
+Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
+
+## Source findings
+
+This is a targeted source audit of the API, identity, data model and maintenance paths on the baseline, not a penetration test. The existing permission matrix describes target rules; the services and controllers take precedence where the inventory is historical.
+
+| Surface | Observed behaviour | Public-demo implication |
+|---|---|---|
+| ProjectService / ProjectMembershipService | Project access uses active membership. Membership changes resolve a collaborator by ID from the database. | Unique visitor accounts alone do not prevent cross-visitor membership links. |
+| TaskService / TaskAccessService | Project membership or standalone assignee scopes tasks; target project and assignee are validated. | Preserve these rules; isolate all referenced collaborators and projects as well. |
+| DocumentService | Resolves project/task permissions on both stored and requested parents. | Preserve parent checks; isolate both parents and documents. |
+| AttachmentFileService / AttachmentCleanupWorker | Transfers disabled by default; cleanup uses database queue, a local storage root and scheduled JDBC transactions. | Keep public file operations disabled; no shared storage or unscoped background jobs. |
+| CollaboratorController / CollaboratorService | Authenticated GET list/detail queries are global. Collaborator entity returns email, name and descriptive role; password is write-only, system role ignored. Writes require system ADMIN. | Global reads would expose other visitors' synthetic identities and IDs in a shared database. |
+| InternalProgramController / InternalProgramService | Global GET list/detail and count; writes require system ADMIN. | Program reads and counts must be confined to the visitor's environment. |
+| DashboardService | Project/task data filtered by existing services; collaborator list and internal-program count global. | Scope the entire database, not just project queries. |
+| SecurityConfig / AuthController / AuthenticationService / JwtTokenService / CurrentCollaboratorResolver | Stateless signed JWT with numeric collaborator subject and configured issuer, default expiry 15 minutes. Login is public; no demo lease or generation binding. Some global reads only require JWT authentication. | Require an active demo lease for every protected demo API operation; normal login and password changes must not operate in public-demo mode. |
+| SensitiveRequestLimitFilter | Process-local limits cover login and selected attachment operations. | Add allocation, general request and write budgets; do not rely on the current filter for capacity control. |
+| database/devflow_hub.sql | Foreign keys and cascades; projects/tasks can leave detached rows via SET NULL. SQL includes explicit public schema references; attachment quota is database-wide. | Reset the complete isolated dataset, not just project rows. Do not assume changing search_path alone safely isolates this schema. |
+| database/demo_seed.sql | Restricted to database devflow_demo; public local-only credentials, including ADMIN. | Preserve existing CI/local fixture unchanged; create a different guarded public fixture, without known passwords or ADMIN. |
+
+## Proposed decision: fixed-capacity, isolated database slots
+
+Start with a local two-slot proof of concept; two is a test configuration, not a hosting capacity promise. Each slot contains a complete synthetic organisation in its own PostgreSQL database. Each slot has a distinct least-privilege application role with CONNECT and DML permissions only for that database, no cross-database grants, no DDL, no admin role. Revoke inherited PUBLIC connectivity as required and verify grants directly. Use a separate provisioning/reset role outside the public request path. Never connect this deployment to any real or local-development database.
+
+A single backend may route validated leases to a bounded set of preconfigured data sources; a separate backend process per slot is an alternative if resource limits permit. For a routed implementation, select the database before any transaction or repository access. Use an allowlisted server-side slot mapping, not a client-provided database URL, name or header. Disable default/fallback routing; reject missing/invalid routing context. Test JDBC and JPA routing, thread reuse, connection pools, startup schema checks and scheduled jobs. Size the pool and slot count after measuring real host resources. If hosting does not support the required boundaries at no extra cost, do not release writable sessions; a separately labelled read-only demo is a safer fallback.
+
+Why not merely create one collaborator per visitor? Global directory/program queries and membership assignment can cross the intended boundary. Row-level tenancy would require changes to every resource, relation, aggregate, query, uniqueness constraint and cleanup operation, and independent verification of database enforcement. Schema-only routing would need adaptation of hard-coded schema references, pool/session settings and privileges. Separate databases allow existing business rules to remain intact while providing a stronger data boundary. This is a proposal, subject to the isolation and resource tests below.
+
+## Session lifecycle and identity
+
+- Default-off public-demo mode. Keep ordinary/local operation unchanged. A dedicated deployment uses distinct signing secret, issuer/audience, database credentials and HTTPS.
+- A minimal anonymous allocation endpoint reserves a READY slot atomically, issues a token for a synthetic non-admin collaborator, binds the signed token to a unique lease ID, slot, generation and absolute expiry, and returns the existing compatible session response. No user-supplied personal data or public passwords. Proposed initial lease TTL: 15 minutes, configurable; no automatic renewal initially.
+- Maintain bounded server-side lease state outside visitor databases. Require valid signature, issuer, audience, expiry and active lease/generation for every protected request, including global directory reads. Do not treat JWT subject alone as a routing key. Disable ordinary password login/change-password and system administration in demo mode. Reject normal tokens, expired tokens and revoked leases before touching visitor data. Do not log bearer tokens.
+- Allocation must fail closed when no clean slot is available (429/503 with a localised capacity message). Do not share a writable slot. Protect allocation by trusted-proxy-aware limits, global concurrency bounds and write/record budgets; use a fixed-size registry.
+- State transitions: READY -> LEASED -> DRAINING -> RESETTING -> READY; failures -> QUARANTINED. Prevent new requests at expiry, drain in-flight transactions, then reset under exclusive slot ownership. Never reset a slot with an active lease. On restart, quarantine or reset unverifiable leases before reuse. No reuse until seed integrity is verified; stale tokens must remain invalid after reset even if numeric IDs repeat.
+- Reset the entire disposable database using a separately privileged, allowlisted maintenance path; verify the target and environment before destructive work. Do not use the local seed. Files stay disabled, and the existing attachment worker must be disabled explicitly in the demo deployment or adapted to a verified per-slot maintenance context. Never use a shared storage root for active transfers.
+
+## Public fixture specification
+
+Create a separate guarded fixture for a fictional small software team (no real identities), initially with three projects (product release, API reliability, design system), multiple task statuses/priorities, dates relative to reset time, overdue and unscheduled examples, tracked time and project/task documents. Include a non-admin visitor as project owner/manager where appropriate, fictional colleagues and one restricted project for demonstrating permissions. Other fixture accounts must have unguessable non-public credentials or be unable to authenticate; no ADMIN fixture. Validate exact baseline counts, referential integrity and idempotent reset in disposable local test databases. Actual seed data will be implemented in a later commit.
+
+## Acceptance tests before any public deployment
+
+1. Normal application regression: existing backend, frontend, PostgreSQL and browser jobs pass unchanged; public allocation is unavailable by default.
+2. Allocate A and B simultaneously with distinct leases; verify distinct database identities, credentials, data sources and registry ownership. At capacity, a third allocation fails without sharing or creating an unbounded pool.
+3. Insert unique synthetic canaries into A and B. Verify project/task/document/member/attachment metadata, collaborator/program detail/list and dashboard counts for both; attempt direct GET/POST/PUT/PATCH/DELETE against foreign references. Numeric IDs can overlap across databases: an ID resolving to an own record is not itself a leak. Verify that only the correct database is affected, using canaries and independent database assertions, and reject inaccessible references.
+4. Verify no cross-slot reads, writes, membership joins, task/document moves or ownership transfers, including requests replayed under the wrong lease. Reject token tampering, foreign issuer/audience, missing lease, expired/revoked lease and stale generation after slot reuse.
+5. Exercise concurrent allocation/reset, in-flight request draining, pool reuse, exceptions, worker jobs, process restart, and failed seeding. A failure must quarantine a slot or deny access; never fall back to another database.
+6. Verify public uploads/downloads are blocked at the backend, ordinary login/password change and admin operations are denied, resource budgets enforced, and no secret or public admin credential is exposed.
+7. Test actual hosted HTTPS, request limits, database grants, memory/connection budget, restart behaviour, expiry/reset and cost constraints. No paid services or DNS changes without approval. Only link from the portfolio once the integrated candidate and deployed demo have passed review.
+
+## Implementation order
+
+A. Add separate guarded public fixture and local two-database validation with no anonymous endpoint.
+B. Build lease registry and isolated routing proof of concept; test independent database state and failure paths before exposing allocation.
+C. Implement opt-in demo authentication and bounded lifecycle/reset; add direct API and browser tests.
+D. Measure deployment requirements, evaluate free hosting, independently review and integrate stacked PRs through branch protection. Preserve `feature/workspace-dashboard` baseline until integration.
+
+No production, DNS, hosting, database or credentials have been changed by this audit.
