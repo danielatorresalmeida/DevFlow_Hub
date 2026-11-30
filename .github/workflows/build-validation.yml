@@ -7,6 +7,7 @@ on:
       - main
       - codex/devflow-security-hardening
       - feature/attachment-metadata-authorization
+      - feature/workspace-dashboard
 
   push:
     branches:
@@ -144,6 +145,10 @@ jobs:
           SELECT id, 'ci-notes.txt', 'ci/metadata-only', 'text/plain', 12
           FROM documents WHERE title = 'Architecture notes';
           SQL
+
+      - name: Verify isolated public demo fixtures
+        shell: bash
+        run: bash scripts/test-public-demo-fixtures.sh
 
       - name: Package backend
         working-directory: backend
@@ -447,9 +452,9 @@ jobs:
           mkdir -p "$QA_OUTPUT"
           java -jar backend/target/devflow-hub.jar > "$RUNNER_TEMP/qa-api.log" 2>&1 &
           api_pid=$!
-          (cd frontend && exec npm run preview -- --host 127.0.0.1 --port 4173 --strictPort) > "$RUNNER_TEMP/qa-web.log" 2>&1 &
+          (cd frontend && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort) > "$RUNNER_TEMP/qa-web.log" 2>&1 &
           web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true; wait "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
           ready=false
           for i in {1..90}; do
             if ! kill -0 "$api_pid" "$web_pid" 2>/dev/null; then
@@ -467,6 +472,17 @@ jobs:
             exit 1
           fi
           python scripts/browser-qa.py
+      - name: Public demo browser journeys
+        shell: bash
+        run: bash scripts/test-public-demo-fixtures.sh --browser
+      - name: Upload public demo screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devflow-public-demo-browser-qa
+          path: ${{ runner.temp }}/demo-qa-report/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Upload screenshots and accessibility report
         if: always()
         uses: actions/upload-artifact@v4

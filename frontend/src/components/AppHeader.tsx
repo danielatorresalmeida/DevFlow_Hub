@@ -5,6 +5,8 @@ import { NavLink, useNavigate } from 'react-router'
 import { LanguageSelector } from './LanguageSelector'
 import { ThemeSelector } from './ThemeSelector'
 import { useAuth } from '../auth/useAuth'
+import { endDemoSession, isDemoMode } from '../api/demoApi'
+import { DemoSessionNotice } from './DemoSessionNotice'
 
 interface AppHeaderProps {
   title: string
@@ -26,13 +28,35 @@ export function AppHeader({ title, description }: AppHeaderProps) {
     try { return localStorage.getItem('devflow.sidebar.collapsed') === 'true' } catch { return false }
   })
   const [preferencesOpen, setPreferencesOpen] = useState(false)
+  const [ending, setEnding] = useState(false)
+  const [endError, setEndError] = useState(false)
+  const demo = isDemoMode()
   function toggleSidebar() {
     const next = !collapsed
     setCollapsed(next)
     try { localStorage.setItem('devflow.sidebar.collapsed', String(next)) } catch { /* session only */ }
   }
 
+  async function handleSignOut() {
+    if (!session || ending) return
+    if (demo) {
+      setEnding(true)
+      setEndError(false)
+      try {
+        await endDemoSession(session)
+      } catch {
+        setEndError(true)
+        setEnding(false)
+        return
+      }
+    }
+    signOut()
+    navigate('/login', { replace: true })
+  }
+
   if (!session) return null
+
+  const exitLabel = translate(demo ? (ending ? "Ending demo..." : "End demo") : "Sign out")
 
   const { collaborator } = session
   const initials = collaborator.name.trim().split(/\s+/).slice(0, 2)
@@ -77,10 +101,7 @@ export function AppHeader({ title, description }: AppHeaderProps) {
               <span>{collaborator.role} · {collaborator.active ? translate("Active") : translate("Inactive")}</span>
             </div>
           </details>
-          <button className="secondary-button" type="button" onClick={() => {
-            signOut()
-            navigate('/login', { replace: true })
-          }}>{translate("Sign out")}</button>
+          <button className="secondary-button" type="button" disabled={ending} onClick={handleSignOut}>{exitLabel}</button>
         </div>
         {collapsed && <button type="button" className="sidebar-compact-account secondary-button" aria-label={translate("Account and preferences")} title={translate("Account and preferences")} onClick={() => setPreferencesOpen(true)}>
           <span className="workspace-avatar" aria-hidden="true">{initials}</span>
@@ -94,13 +115,15 @@ export function AppHeader({ title, description }: AppHeaderProps) {
           <span>{collaborator.role} · {collaborator.active ? translate("Active") : translate("Inactive")}</span>
           <LanguageSelector />
           <ThemeSelector />
-          <button className="secondary-button" type="button" onClick={() => { signOut(); navigate('/login', { replace: true }) }}>{translate("Sign out")}</button>
+          <button className="secondary-button" type="button" disabled={ending} onClick={handleSignOut}>{exitLabel}</button>
         </div>
       </FormDrawer>}
       <div className="workspace-page-heading">
         <p className="eyebrow">{translate('Workspace')} / {title}</p>
         <h1>{title}</h1>
         <p className="description app-header-description">{description}</p>
+        {demo && <DemoSessionNotice session={session} />}
+        {endError && <p className="form-error" role="alert">{translate("The demo could not be ended. Please try again; it will also expire automatically.")}</p>}
       </div>
     </header>
   )

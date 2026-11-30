@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createDocument, deleteAttachment, deleteDocument, getAttachments, getDocuments, updateDocument, uploadAttachment } from '../api/documentsApi'
 import { apiDownload } from '../api/apiClient'
+import { isDemoMode } from '../api/demoApi'
 import type { AttachmentMetadata, WorkspaceDocument } from '../api/documentsApi'
 import { getProjectMembers } from '../api/projectMembershipsApi'
 import type { AuthSession } from '../types/auth'
@@ -252,7 +253,7 @@ function DocumentWorkspace({ kind, parentId, projectId, standaloneAssigneeId, pr
                 <button className="task-action-button task-action-button--danger" type="button" disabled={busy || editor !== null} onClick={() => void remove(doc)} aria-label={translate("Delete {name}", { name: doc.title })}>{translate("Delete")}</button>
               </div>}
             </div>
-            {openedId === doc.id && <><p className="document-content">{doc.content || translate("No content.")}</p><AttachmentList key={doc.id} documentId={doc.id} session={session} canManage={canManage} /></>}
+            {openedId === doc.id && <><p className="document-content">{doc.content || translate("No content.")}</p>{isDemoMode() ? <p className="document-hint">{translate("File transfers and system administration are unavailable in the demo.")}</p> : <AttachmentList key={doc.id} documentId={doc.id} session={session} canManage={canManage} />}</>}
           </article>)}
         </div>
       </>}

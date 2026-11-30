@@ -2585,3 +2585,22 @@ body:has(.form-drawer[open]) { overflow: hidden; }
 @media (min-width: 1100px) {
   .workspace-sidebar--collapsed .sidebar-compact-account { display: flex; align-items: center; justify-content: center; margin-top: auto; padding: 8px 0; }
 }
+
+/* Demo-only notice, using the existing theme tokens and responsive layout. */
+.demo-session-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+  margin-top: .75rem;
+  padding: .65rem .85rem;
+  border: 1px solid var(--theme-panel-line);
+  border-radius: .65rem;
+  color: var(--theme-ink);
+  background: var(--theme-surface-muted);
+  font-size: .875rem;
+}
+.demo-session-notice time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
