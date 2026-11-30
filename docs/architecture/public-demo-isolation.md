@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: guarded fixture, internal routing/JWT, transactional reset, scheduled maintenance and opt-in local HTTP validation implemented; no hosted public endpoint or deployment. Current revision pending CI.
+Status: guarded fixture, internal routing/JWT, transactional reset, scheduled maintenance, opt-in local HTTP validation, request budgets and explicit session exit implemented; no hosted public endpoint or deployment. Current revision pending CI.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -111,6 +111,18 @@ This increment retains the loopback-only `demo-validation` profile and adds an a
 The extended real Boot integration test starts the opt-in local HTTP mode, checks a competing runtime is denied, allocates two sessions, checks capacity and missing/invalid/revoked tokens, reads real project/task/document/member/dashboard/directory/program endpoints, changes a task status through the existing API and verifies the other slot is unchanged. Normal login, password change, administrative writes and file transfer requests must be denied. The earlier closed-profile test remains. Current revision pending CI.
 
 Remaining public gates include complete endpoint and concurrency coverage, bounded write/record/request/body budgets, connection lifecycle and failure fencing, explicit session end, frontend localisation and access, hosting feasibility and independent review. Do not expose this validation profile outside the local machine.
+
+## Session budgets and explicit exit
+
+The preceding local HTTP revision `f3418ad` was still pending when this increment started (run 248). Do not treat that revision as independently approved.
+
+Each lease has an atomic lifetime budget (600 HTTP requests, of which at most 120 may be mutations, by default). The registry checks the exact lease identity and expiry before charging; failed or concurrently rejected requests that have already been charged do not refund the budget. A write budget exhausted by one session does not block the other session or remaining reads. The counters are reset only on a fresh lease. The limits can be lowered in the local test profile using app.demo.http.max-requests and app.demo.http.max-writes. Internal test and maintenance calls do not use the HTTP budget.
+
+The local HTTP boundary rejects transfer-encoded requests (411), declared bodies exceeding 32 KiB (413), unexpected bodies on GET, DELETE, allocation and exit (400), and non-JSON nonempty bodies on the remaining routes (415). This is a declared-length check for the local HTTP/1.1 validation environment, not an independently verified public ingress byte limit. The public deployment will still require enforced ingress limits, timeout and request-rate controls, record/space quotas and complete concurrency/connection-lifetime tests.
+
+POST /api/demo/session/end requires the verified demo Bearer token and an empty body. It verifies the visitor inside the routed database and revokes that exact lease while holding its scope, then responds 204. Ending a session does not spend the request budget. Subsequent requests with the old token are rejected; the slot remains unavailable until in-flight permits are released and scheduled restoration succeeds. There is no shared logout state across slots.
+
+Unit tests exercise separate request/write counters, fresh generations, HTTP body policy, quota-to-429 mapping and exit. The real Boot HTTP test uses a lowered mutation budget to verify a second write in A returns 429 while B can still write; it also checks oversized-body rejection, unauthenticated/invalid exit, explicit exit, old token rejection and restored task status after reallocation. All current test results remain pending CI. No public hosting, ordinary database changes, frontend changes or automatic merge.
 
 ## Acceptance tests before any public deployment
 
