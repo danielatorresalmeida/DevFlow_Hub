@@ -362,5 +362,18 @@ export const portuguese: Record<string, string> = {
   "timers": "temporizadores",
   "{count} active timer": "{count} temporizador ativo",
   "{count} active timers": "{count} temporizadores ativos",
-  "Task bars span their planned dates within each week.": "As barras das tarefas abrangem as datas planeadas em cada semana."
+  "Task bars span their planned dates within each week.": "As barras das tarefas abrangem as datas planeadas em cada semana.",
+  "Expand sidebar": "Expandir menu lateral",
+  "Collapse sidebar": "Recolher menu lateral",
+  "Cards": "Cartões",
+  "Project view": "Vista de projetos",
+  "Add task in {status}": "Adicionar tarefa em {status}",
+  "Upcoming task deadlines": "Próximos prazos de tarefas",
+  "No upcoming task deadlines.": "Sem prazos de tarefas próximos.",
+  "Task deadlines unavailable.": "Prazos de tarefas indisponíveis.",
+  "Select date range": "Selecionar intervalo de datas",
+  "Choose the last day of the range.": "Selecione o último dia do intervalo.",
+  "Cancel range": "Cancelar intervalo",
+  "Create task in range": "Criar tarefa no intervalo",
+  "Selected range": "Intervalo selecionado"
 }
