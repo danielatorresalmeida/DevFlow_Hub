@@ -83,6 +83,14 @@ public class AttachmentFileService {
         return repository.saveAndFlush(attachment);
     }
 
+    @Transactional
+    public void delete(Long id) {
+        Attachment attachment = attachments.getRequired(id);
+        documents.getRequiredForManagement(attachment.getDocumentId());
+        // PostgreSQL queues the storage object in the same transaction, including cascades.
+        repository.delete(attachment);
+    }
+
     public record Download(String filename, byte[] bytes) {}
 
     @Transactional(readOnly = true)
