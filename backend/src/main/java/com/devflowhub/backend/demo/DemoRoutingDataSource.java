@@ -23,10 +23,16 @@ final class DemoRoutingDataSource extends AbstractDataSource {
     private final DemoLeaseRegistry registry;
     private final DataSource slotA;
     private final DataSource slotB;
+    private final Runnable ownershipCheck;
     private final ThreadLocal<DemoLeaseRegistry.Slot> context = new ThreadLocal<>();
 
     DemoRoutingDataSource(DemoLeaseRegistry registry, DataSource slotA, DataSource slotB) {
+        this(registry, slotA, slotB, () -> {});
+    }
+
+    DemoRoutingDataSource(DemoLeaseRegistry registry, DataSource slotA, DataSource slotB, Runnable ownershipCheck) {
         this.registry = Objects.requireNonNull(registry);
+        this.ownershipCheck = Objects.requireNonNull(ownershipCheck);
         this.slotA = Objects.requireNonNull(slotA);
         this.slotB = Objects.requireNonNull(slotB);
         if (slotA == slotB) throw new IllegalArgumentException("Slot data sources must be distinct");
@@ -39,6 +45,7 @@ final class DemoRoutingDataSource extends AbstractDataSource {
                 || !TransactionSynchronizationManager.getResourceMap().isEmpty()) {
             throw new IllegalStateException("Demo scope must start before any transaction");
         }
+        ownershipCheck.run();
         try (var permit = registry.acquire(lease)
                 .orElseThrow(() -> new LeaseUnavailable())) {
             context.set(permit.slot());
