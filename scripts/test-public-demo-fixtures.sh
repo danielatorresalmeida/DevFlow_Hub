@@ -123,6 +123,63 @@ for slot in a b; do
 done
 echo "Public demo seed, refusal, fixture integrity, database grants and independent writes passed."
 
+# Browser job reuses the same guarded provisioning and grants, but not the
+# Maven integration tests. Secrets stay in this subprocess and never in artifacts.
+if [[ "${1:-}" == "--browser" ]]; then
+  (
+    cd "$root"
+    export SPRING_PROFILES_ACTIVE=demo-validation
+    export DEVFLOW_DEMO_ENABLED=true DEVFLOW_DEMO_HTTP_ENABLED=true
+    export DEVFLOW_DEMO_SLOT_A_URL=jdbc:postgresql://127.0.0.1:5432/devflow_public_demo_a
+    export DEVFLOW_DEMO_SLOT_B_URL=jdbc:postgresql://127.0.0.1:5432/devflow_public_demo_b
+    export DEVFLOW_DEMO_SLOT_A_APP_PASSWORD="$(cat "$tmp/a")"
+    export DEVFLOW_DEMO_SLOT_B_APP_PASSWORD="$(cat "$tmp/b")"
+    export DEVFLOW_DEMO_SLOT_A_RESET_PASSWORD="$(cat "$tmp/reset-a")"
+    export DEVFLOW_DEMO_SLOT_B_RESET_PASSWORD="$(cat "$tmp/reset-b")"
+    export DEVFLOW_DEMO_SLOT_A_MARKER="$(cat "$tmp/marker-a")"
+    export DEVFLOW_DEMO_SLOT_B_MARKER="$(cat "$tmp/marker-b")"
+    export DEVFLOW_DEMO_JWT_SECRET="$(openssl rand -base64 32)"
+    export DEVFLOW_DEMO_UNUSED_NORMAL_JWT_SECRET="$(openssl rand -base64 32)"
+    export OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY="$RUNNER_TEMP/demo-browser-storage"
+    export APP_DEMO_RESET_INTERVAL_MS=1000
+    export VITE_DEMO_MODE=true
+    export VITE_API_BASE_URL=
+    export QA_OUTPUT="$RUNNER_TEMP/demo-qa-report"
+    export AXE_SCRIPT="$RUNNER_TEMP/browser-qa/node_modules/axe-core/axe.min.js"
+    mkdir -p "$QA_OUTPUT"
+    (cd frontend && npm run build)
+    java -jar backend/target/devflow-hub.jar > "$tmp/demo-api.log" 2>&1 &
+    api_pid=$!
+    (cd frontend && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4174 --strictPort) > "$tmp/demo-web.log" 2>&1 &
+    web_pid=$!
+    trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true; wait "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+    ready=false
+    for i in {1..90}; do
+      if ! kill -0 "$api_pid" "$web_pid" 2>/dev/null; then
+        echo "Demo backend or frontend process stopped during startup." >&2
+        exit 1
+      fi
+      if [[ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4174/api/projects || true)" == 401 ]] &&
+        grep -q 'Demo slot A restored and ready' "$tmp/demo-api.log" &&
+        grep -q 'Demo slot B restored and ready' "$tmp/demo-api.log"; then
+        ready=true
+        break
+      fi
+      sleep 2
+    done
+    if [[ "$ready" != true ]]; then
+      echo "Demo profile did not become ready; inspect startup configuration and slot restoration." >&2
+      exit 1
+    fi
+    python scripts/demo-browser-qa.py
+  )
+  exit 0
+fi
+if [[ $# -ne 0 ]]; then
+  echo "Unsupported fixture test mode." >&2
+  exit 1
+fi
+
 # Exercise the internal Java router against these same real PostgreSQL roles.
 # Credentials remain scoped to this process; never print them.
 (
