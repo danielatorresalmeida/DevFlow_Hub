@@ -263,6 +263,17 @@ describe('TaskForm', () => {
     })
   })
 
+  it('prefills a selected day and rejects a deadline before the start', async () => {
+    render(<TaskForm mode="create" session={session} projects={projects} defaultDate="2027-01-10" onSaved={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByLabelText('Planned start date')).toHaveValue('2027-01-10')
+    expect(screen.getByLabelText('Due date')).toHaveValue('2027-01-10')
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Plan release' } })
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2027-01-09' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Task due date cannot be before')
+    expect(createTask).not.toHaveBeenCalled()
+  })
+
   it('prevents viewers from creating project tasks', async () => {
     vi.mocked(getProjectMembers).mockResolvedValue([
       {
