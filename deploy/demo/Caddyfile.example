@@ -1,0 +1,11 @@
+# REFERENCE ONLY — do not load this file or open firewall ports before release approval.
+# Set a verified DNS hostname and review outer per-client/global rate limits first.
+# Caddy will obtain/renew HTTPS certificates only when this is deliberately installed.
+# The inner Nginx sees a shared proxy IP: the current staging policy is not public-ready.
+{$DEMO_PUBLIC_HOST} {
+    reverse_proxy 127.0.0.1:8081
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+}
