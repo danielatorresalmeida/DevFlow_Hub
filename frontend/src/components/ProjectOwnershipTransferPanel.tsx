@@ -1,3 +1,4 @@
+import { translate, useLanguage } from '../i18n/language'
 import {
   useState,
   type FormEvent,
@@ -27,13 +28,13 @@ type ActionMessage = {
 }
 
 function formatRole(role: string): string {
-  return role
+  return translate(role
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function getErrorMessage(
@@ -63,6 +64,7 @@ export function ProjectOwnershipTransferPanel({
   onTransferComplete,
   onRefresh,
 }: ProjectOwnershipTransferPanelProps) {
+  useLanguage()
   const actorMembership = members.find((member) => (
     member.collaboratorId ===
       session.collaborator.id &&
