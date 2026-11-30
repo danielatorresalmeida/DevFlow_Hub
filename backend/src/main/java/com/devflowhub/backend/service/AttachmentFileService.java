@@ -5,6 +5,7 @@ import com.devflowhub.backend.exception.InvalidOperationException;
 import com.devflowhub.backend.exception.ResourceNotFoundException;
 import com.devflowhub.backend.repository.AttachmentRepository;
 import com.devflowhub.backend.storage.ObjectStorage;
+import com.devflowhub.backend.storage.AttachmentScanPolicy;
 import com.devflowhub.backend.storage.ObjectStorageException;
 import com.devflowhub.backend.storage.ObjectStorageNotFoundException;
 import com.devflowhub.backend.storage.ObjectStorageObject;
@@ -32,18 +33,21 @@ public class AttachmentFileService {
     private final DocumentService documents;
     private final AttachmentRepository repository;
     private final ObjectStorage storage;
+    private final AttachmentScanPolicy scanPolicy;
 
     public AttachmentFileService(AttachmentService attachments, DocumentService documents,
-                                 AttachmentRepository repository, ObjectStorage storage) {
+                                 AttachmentRepository repository, ObjectStorage storage, AttachmentScanPolicy scanPolicy) {
         this.attachments = attachments;
         this.documents = documents;
         this.repository = repository;
         this.storage = storage;
+        this.scanPolicy = scanPolicy;
     }
 
     @Transactional
     public Attachment upload(Long documentId, MultipartFile file) {
         documents.getRequiredForManagement(documentId);
+        scanPolicy.requireEnabled();
         if (file == null || file.isEmpty() || file.getSize() > MAX_BYTES) {
             throw new InvalidOperationException("Choose a non-empty file of at most 10 MB.");
         }
@@ -58,6 +62,7 @@ public class AttachmentFileService {
             throw new InvalidOperationException("Choose a non-empty file of at most 10 MB.");
         }
         String contentType = detectType(filename, bytes);
+        scanPolicy.verify(bytes);
         String key = "upload-" + UUID.randomUUID();
         // Register rollback compensation before writing; keys are generated only on the server.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -69,18 +74,20 @@ public class AttachmentFileService {
                 }
             }
         });
-        try {
-            storage.put(key, new ByteArrayInputStream(bytes));
-        } catch (ObjectStorageException exception) {
-            throw new InvalidOperationException("The file could not be stored.");
-        }
         Attachment attachment = new Attachment();
         attachment.setDocumentId(documentId);
         attachment.setOriginalFilename(filename);
         attachment.setStorageKey(key);
         attachment.setContentType(contentType);
         attachment.setSizeBytes((long) bytes.length);
-        return repository.saveAndFlush(attachment);
+        // Reserve metadata and quota before writing the file; the DB trigger holds the advisory lock.
+        Attachment saved = repository.saveAndFlush(attachment);
+        try {
+            storage.put(key, new ByteArrayInputStream(bytes));
+        } catch (ObjectStorageException exception) {
+            throw new InvalidOperationException("The file could not be stored.");
+        }
+        return saved;
     }
 
     @Transactional
@@ -96,6 +103,7 @@ public class AttachmentFileService {
     @Transactional(readOnly = true)
     public Download download(Long id) {
         Attachment attachment = attachments.getRequired(id);
+        scanPolicy.requireEnabled();
         if (attachment.getSizeBytes() == null || attachment.getSizeBytes() > MAX_BYTES) {
             throw new ResourceNotFoundException("Attachment content not available.");
         }
@@ -104,6 +112,7 @@ public class AttachmentFileService {
             if (bytes.length > MAX_BYTES || bytes.length != attachment.getSizeBytes()) {
                 throw new ResourceNotFoundException("Attachment content not available.");
             }
+            scanPolicy.verify(bytes);
             return new Download(safeFilename(attachment.getOriginalFilename()), bytes);
         } catch (ObjectStorageNotFoundException exception) {
             throw new ResourceNotFoundException("Attachment content not available.");
