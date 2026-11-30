@@ -29,11 +29,12 @@ export function AppHeader({ title, description }: AppHeaderProps) {
 
   return (
     <header className="app-header workspace-header">
-      <div className="workspace-topbar">
+      <div className="workspace-topbar workspace-sidebar">
         <NavLink to="/dashboard" end className="workspace-brand" aria-label={translate("DevFlow Hub home")}>
           <span className="workspace-brand-mark" aria-hidden="true">D</span>
           <span>DevFlow<span className="workspace-brand-muted"> Hub</span></span>
         </NavLink>
+        <p className="sidebar-section-label">{translate("Workspace")}</p>
         <nav className="app-nav" aria-label={translate("Main navigation")}>
           {destinations.map(({ to, label, icon }) => (
             <NavLink key={to} to={to} end={to === '/dashboard'}
@@ -47,10 +48,15 @@ export function AppHeader({ title, description }: AppHeaderProps) {
           ))}
         </nav>
         <div className="app-header-account">
-          <LanguageSelector /><ThemeSelector />
-          <span className="workspace-avatar" aria-hidden="true">{initials}</span>
+          <div className="workspace-preferences">
+            <LanguageSelector />
+            <ThemeSelector />
+          </div>
           <details className="workspace-account">
-            <summary>{collaborator.name}</summary>
+            <summary>
+              <span className="workspace-avatar" aria-hidden="true">{initials}</span>
+              <span className="workspace-account-name">{collaborator.name}</span>
+            </summary>
             <div className="workspace-account-popover">
               <strong>{collaborator.name}</strong>
               <span>{collaborator.email}</span>
