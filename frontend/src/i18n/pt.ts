@@ -379,5 +379,7 @@ export const portuguese: Record<string, string> = {
   "Account and preferences": "Conta e preferências",
   "Close panel": "Fechar painel",
   "Task information": "Informação da tarefa",
-  "Project information": "Informação do projeto"
+  "Project information": "Informação do projeto",
+  "Keep notes, decisions and reference material with this project.": "Guarde notas, decisões e material de referência neste projeto.",
+  "Keep notes, decisions and reference material with this task.": "Guarde notas, decisões e material de referência nesta tarefa."
 }
