@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDocument, deleteDocument, getAttachments, getDocuments, updateDocument, uploadAttachment } from '../api/documentsApi'
+import { createDocument, deleteAttachment, deleteDocument, getAttachments, getDocuments, updateDocument, uploadAttachment } from '../api/documentsApi'
 import { getProjectMembers } from '../api/projectMembershipsApi'
 import type { WorkspaceDocument } from '../api/documentsApi'
 import type { AuthSession } from '../types/auth'
@@ -8,7 +8,7 @@ import type { ProjectMembershipRole } from '../types/projectMembership'
 import { DocumentsPanel } from './DocumentsPanel'
 
 vi.mock('../api/documentsApi', () => ({
-  createDocument: vi.fn(), deleteDocument: vi.fn(), getAttachments: vi.fn(),
+  createDocument: vi.fn(), deleteAttachment: vi.fn(), deleteDocument: vi.fn(), getAttachments: vi.fn(),
   getDocuments: vi.fn(), updateDocument: vi.fn(), uploadAttachment: vi.fn(),
 }))
 vi.mock('../api/projectMembershipsApi', () => ({ getProjectMembers: vi.fn() }))
@@ -33,6 +33,7 @@ describe('DocumentsPanel', () => {
     vi.mocked(createDocument).mockResolvedValue({ ...doc, id: 13, title: 'New notes' })
     vi.mocked(updateDocument).mockResolvedValue({ ...doc, title: 'Updated notes' })
     vi.mocked(deleteDocument).mockResolvedValue(undefined)
+    vi.mocked(deleteAttachment).mockResolvedValue(undefined)
   })
 
   it('creates a project document without changing its parent', async () => {
@@ -67,6 +68,17 @@ describe('DocumentsPanel', () => {
     expect(uploadAttachment).toHaveBeenCalledWith(12, file, session)
   })
 
+  it('removes an attachment after confirmation and successful API response', async () => {
+    renderProject('MANAGER')
+    fireEvent.click(await screen.findByRole('button', { name: 'Architecture' }))
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete notes.txt' }))
+    expect(await screen.findByText('Attachment deleted.')).toBeInTheDocument()
+    expect(deleteAttachment).toHaveBeenCalledWith(1, session)
+    expect(screen.queryByText('notes.txt')).not.toBeInTheDocument()
+    confirm.mockRestore()
+  })
+
   it('lets viewers read content and attachment metadata only', async () => {
     renderProject('VIEWER')
     fireEvent.click(await screen.findByRole('button', { name: 'Architecture' }))
@@ -74,6 +86,7 @@ describe('DocumentsPanel', () => {
     expect(await screen.findByText('notes.txt')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download notes.txt' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Attach file')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete notes.txt' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New document' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit Architecture' })).not.toBeInTheDocument()
   })
