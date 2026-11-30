@@ -14,7 +14,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
-@Profile("!demo-validation")
+@Profile("!demo-validation & !demo-hosted")
 public class SecurityConfig {
 
     @Bean
