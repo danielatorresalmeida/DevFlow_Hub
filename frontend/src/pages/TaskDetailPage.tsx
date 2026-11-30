@@ -20,6 +20,7 @@ import {
   startTaskTimer,
 } from '../api/tasksApi'
 import { useAuth } from '../auth/useAuth'
+import { parseDate } from '../utils/calendar'
 import { AppHeader } from '../components/AppHeader'
 import { DocumentsPanel } from '../components/DocumentsPanel'
 import { TaskForm } from '../components/TaskForm'
@@ -596,9 +597,7 @@ export function TaskDetailPage() {
                     <p className="eyebrow">
                       {translate("Task management")}
                     </p>
-                    <p>
-                      {translate("Edit the task or remove it from the workspace.")}
-                    </p>
+                    
                   </div>
 
                   <div className="task-action-buttons">
@@ -654,7 +653,7 @@ export function TaskDetailPage() {
                         {translate("Task #")}{task.id}
                       </span>
 
-                      <h2>{task.title}</h2>
+                      <h2>{translate("Task information")}</h2>
                     </div>
 
                     <div className="task-card-badges">
@@ -715,11 +714,11 @@ export function TaskDetailPage() {
 
                     <div>
                       <dt>{translate("Planned start date")}</dt>
-                      <dd>{task.plannedStartDate ?? translate("Not scheduled")}</dd>
+                      <dd>{task.plannedStartDate ? new Intl.DateTimeFormat(getLanguage(), { dateStyle: "medium" }).format(parseDate(task.plannedStartDate)) : translate("Not scheduled")}</dd>
                     </div>
                     <div>
                       <dt>{translate("Due date")}</dt>
-                      <dd>{task.dueDate ?? translate("Not scheduled")}</dd>
+                      <dd>{task.dueDate ? new Intl.DateTimeFormat(getLanguage(), { dateStyle: "medium" }).format(parseDate(task.dueDate)) : translate("Not scheduled")}</dd>
                     </div>
                     <div>
                       <dt>{translate("Tracked time")}</dt>
