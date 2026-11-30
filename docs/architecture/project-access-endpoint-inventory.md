@@ -91,7 +91,7 @@ Document -> taskId -> Task -> ProjectMembership or standalone assignee
 | `GET /api/tasks/{taskId}/documents` | View task | Authorize task before listing documents | Document authorization PR |
 | `POST /api/documents` | Contribute to resolved parent | Parent must be exactly one project or task; record `createdById` | Document authorization and provenance PR |
 | `PUT /api/documents/{id}` | Manager-any or contributor-owned document | Authorize current and target parent when moving | Document authorization and provenance PR |
-| `DELETE /api/documents/{id}` | Manager-any or contributor-owned document | Authorize before attachment and object cleanup | Document authorization and provenance PR |
+| `DELETE /api/documents/{id}` | Owner/manager or standalone-task assignee | Authorize before attachment and object cleanup | Document authorization and provenance PR |
 
 Until `createdById` exists, contributor-owned update and delete operations remain disabled and use the manager-level rule.
 
@@ -106,7 +106,7 @@ Until `createdById` exists, contributor-owned update and delete operations remai
 
 ### Planned content endpoints
 
-The final route names may be adjusted when attachment delivery is integrated, but every upload, download and delete operation must use the same parent-resolution rule.
+On PR #61, `POST /api/documents/{documentId}/attachments` requires document management rights (owner/manager or standalone-task assignee); `GET /api/attachments/{id}/content` requires document read access. Upload uses server-generated storage keys, a 10 MiB limit and basic format screening; downloads force attachment delivery. The contributor upload/provenance and deletion policy below remains future work. Cascading metadata deletion does not yet clean up stored objects.
 
 | Operation | Required authorization | Important validation |
 |---|---|---|
