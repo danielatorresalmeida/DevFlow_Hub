@@ -20,6 +20,10 @@ Consultar as instruções de [instalação e execução](../README.md#quick-star
 
 A revisão mais recente do PR #61 inclui datas planeadas opcionais, vistas mensal e semanal, filtros por projeto e responsável, tarefas atrasadas e sem datas, criação de tarefas a partir do dia selecionado e prazos no Kanban. Reaplicar `database/devflow_hub.sql` antes de iniciar esta revisão numa base PostgreSQL existente.
 
+## Aparência
+
+Tema claro, escuro ou conforme o sistema, com preferência guardada no navegador. Disponível também antes de iniciar sessão.
+
 ## Documentação técnica
 
 - [Arquitetura e controlo de acesso](architecture/project-access-control.md)
@@ -30,7 +34,7 @@ A revisão mais recente do PR #61 inclui datas planeadas opcionais, vistas mensa
 
 ## Estado
 
-Validação local de 30/11/2026: 292 testes backend (H2), 53 testes frontend, lint e build aprovados. A auditoria npm após a atualização do lockfile não reportou vulnerabilidades conhecidas. A execução 112 do GitHub Actions aprovou backend, frontend e PostgreSQL, incluindo gestão de anexos e respostas simuladas do antivírus. A validação do novo calendário e a integração dos PRs permanecem pendentes.
+Validação local de 30/11/2026: 292 testes backend (H2), 53 testes frontend, lint e build aprovados. A auditoria npm após a atualização do lockfile não reportou vulnerabilidades conhecidas. A execução 112 do GitHub Actions aprovou backend, frontend e PostgreSQL, incluindo gestão de anexos e respostas simuladas do antivírus. A execução 124 aprovou também o calendário nos três ambientes. A validação da nova aparência e a integração dos PRs permanecem pendentes.
 
 A entrega académica está preservada na tag `submission-2026-07-30`. A versão em desenvolvimento não corresponde ainda a uma instalação pública.
 
