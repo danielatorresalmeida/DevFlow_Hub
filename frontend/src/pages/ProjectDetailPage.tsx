@@ -14,6 +14,7 @@ import {
 import { getTasks } from '../api/tasksApi'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/AppHeader'
+import { DocumentsPanel } from '../components/DocumentsPanel'
 import { ProjectForm } from '../components/ProjectForm'
 import type { ProjectManagerOption } from '../components/ProjectForm'
 import { ProjectMembersPanel } from '../components/ProjectMembersPanel'
@@ -641,6 +642,9 @@ export function ProjectDetailPage() {
                   members={projectMembers}
                   onMembersChange={setProjectMembers}
                 />
+
+                <DocumentsPanel kind="projects" parentId={project.id} projectId={project.id}
+                  projectRole={currentMembership?.role ?? null} session={session} />
 
                 <section className="project-detail-tasks">
                   <div className="project-detail-section-heading">
