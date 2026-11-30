@@ -16,7 +16,7 @@ let language = initial()
 
 export function translate(message: string, values: Record<string, string | number> = {}, locale: Language = language): string {
   const pattern = locale === 'pt-PT' ? (portuguese[message] ?? message) : message
-  return pattern.replace(/\{(\w+)\}/g, (match, key: string) => Object.hasOwn(values, key) ? String(values[key]) : match)
+  return pattern.replace(/\{(\w+)\}/g, (match, key: string) => Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match)
 }
 export function domainLabel(value: string, locale: Language = language): string {
   const known: Record<string, string> = {
@@ -45,6 +45,7 @@ function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
+export function getLanguage(): Language { return language }
 export function useLanguage() {
   return useSyncExternalStore(subscribe, () => language, () => 'en-GB' as Language)
 }
