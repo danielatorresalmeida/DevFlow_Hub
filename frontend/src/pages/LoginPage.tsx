@@ -1,4 +1,5 @@
-﻿import { useState, type FormEvent } from 'react'
+﻿import { ThemeSelector } from '../components/ThemeSelector'
+import { useState, type FormEvent } from 'react'
 import {
   Navigate,
   useLocation,
@@ -73,6 +74,7 @@ export function LoginPage() {
   return (
     <main className="page">
       <section className="card">
+        <div className="public-appearance"><ThemeSelector /></div>
         <p className="eyebrow">DevFlow Hub</p>
         <h1>Sign in</h1>
 
