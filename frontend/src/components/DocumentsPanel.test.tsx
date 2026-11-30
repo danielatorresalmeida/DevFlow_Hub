@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDocument, deleteDocument, getAttachments, getDocuments, updateDocument } from '../api/documentsApi'
+import { createDocument, deleteDocument, getAttachments, getDocuments, updateDocument, uploadAttachment } from '../api/documentsApi'
 import { getProjectMembers } from '../api/projectMembershipsApi'
 import type { WorkspaceDocument } from '../api/documentsApi'
 import type { AuthSession } from '../types/auth'
@@ -9,7 +9,7 @@ import { DocumentsPanel } from './DocumentsPanel'
 
 vi.mock('../api/documentsApi', () => ({
   createDocument: vi.fn(), deleteDocument: vi.fn(), getAttachments: vi.fn(),
-  getDocuments: vi.fn(), updateDocument: vi.fn(),
+  getDocuments: vi.fn(), updateDocument: vi.fn(), uploadAttachment: vi.fn(),
 }))
 vi.mock('../api/projectMembershipsApi', () => ({ getProjectMembers: vi.fn() }))
 
@@ -52,11 +52,28 @@ describe('DocumentsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Delete Architecture' })).not.toBeInTheDocument()
   })
 
+  it('uploads a file only for a document manager and shows the returned metadata', async () => {
+    vi.mocked(uploadAttachment).mockResolvedValue({
+      id: 2, documentId: 12, originalFilename: 'reference.txt', contentType: 'text/plain', sizeBytes: 9, createdAt: '',
+    })
+    renderProject('OWNER')
+    fireEvent.click(await screen.findByRole('button', { name: 'Architecture' }))
+    const picker = await screen.findByLabelText('Attach file')
+    const file = new File(['reference'], 'reference.txt', { type: 'text/plain' })
+    fireEvent.change(picker, { target: { files: [file] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Upload file' }))
+    expect(await screen.findByText('Attachment uploaded.')).toBeInTheDocument()
+    expect(screen.getByText('reference.txt')).toBeInTheDocument()
+    expect(uploadAttachment).toHaveBeenCalledWith(12, file, session)
+  })
+
   it('lets viewers read content and attachment metadata only', async () => {
     renderProject('VIEWER')
     fireEvent.click(await screen.findByRole('button', { name: 'Architecture' }))
     expect(screen.getByText('API decisions')).toBeInTheDocument()
     expect(await screen.findByText('notes.txt')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Download notes.txt' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Attach file')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New document' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit Architecture' })).not.toBeInTheDocument()
   })
