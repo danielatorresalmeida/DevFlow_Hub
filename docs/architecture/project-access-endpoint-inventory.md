@@ -47,6 +47,7 @@ General task listings must include only accessible project tasks and standalone 
 | `GET /api/tasks/{id}` | View parent project or be standalone assignee | Missing and hidden tasks return `404` | Task authorization PR |
 | `POST /api/tasks` | `CONTRIBUTE_TO_PROJECT`, or create standalone task for self | Project assignee must be an active project member; contributor assigns only self | Task authorization PR |
 | `PUT /api/tasks/{id}` | Manager-any or contributor-owned task | Authorize existing parent and requested target parent; restrict reassignment | Task authorization PR |
+| `PATCH /api/tasks/{id}/status` | Manager-any or contributor-owned task; standalone assignee | Changes status only, validates supported values, rejects active timers; missing and hidden tasks return `404` | Workspace dashboard PR #61 |
 | `DELETE /api/tasks/{id}` | Manager-any or contributor-owned task | Authorize before document and attachment cascades | Task authorization PR |
 | `POST /api/tasks/{id}/start-timer` | Task assignee | Managers do not operate another collaborator's timer | Task authorization PR |
 | `POST /api/tasks/{id}/pause-timer` | Task assignee | Same ownership rule as start | Task authorization PR |
