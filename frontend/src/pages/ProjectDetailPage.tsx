@@ -1,3 +1,4 @@
+import { FormDrawer } from '../components/FormDrawer'
 import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import {
@@ -582,6 +583,7 @@ export function ProjectDetailPage() {
                 )}
 
                 {isEditing && canEditProject && (
+                  <FormDrawer title={translate("Edit project")} onClose={() => setIsEditing(false)}>
                   <ProjectForm
                     mode="edit"
                     session={session}
@@ -592,6 +594,7 @@ export function ProjectDetailPage() {
                       setIsEditing(false)
                     }}
                   />
+                </FormDrawer>
                 )}
 
                 {projectActionMessage && (
