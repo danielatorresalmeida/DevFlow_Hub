@@ -14,7 +14,7 @@ import java.util.Map;
 
 /** Local-only allocation endpoint; disabled unless the explicit HTTP test switch is set. */
 @RestController
-@Profile("demo-validation")
+@Profile({"demo-validation", "demo-hosted"})
 @ConditionalOnProperty(name = "app.demo.http.enabled", havingValue = "true")
 class DemoLocalSessionController {
     private final DemoSessionAccess sessions;
