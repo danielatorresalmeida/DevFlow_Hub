@@ -10,6 +10,7 @@ const destinations = [
   { to: '/dashboard', label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
   { to: '/projects', label: 'Projects', icon: 'M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11H3z' },
   { to: '/tasks', label: 'Tasks', icon: 'M9 5h12 M9 12h12 M9 19h12 M3 5l1 1 2-2 M3 12l1 1 2-2 M3 19l1 1 2-2' },
+  { to: '/calendar', label: 'Calendar', icon: 'M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4' },
 ]
 
 export function AppHeader({ title, description }: AppHeaderProps) {
