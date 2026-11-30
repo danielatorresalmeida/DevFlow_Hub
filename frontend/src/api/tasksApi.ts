@@ -1,6 +1,6 @@
 import { apiRequest } from './apiClient'
 import type { AuthSession } from '../types/auth'
-import type { Task, TaskInput } from '../types/task'
+import type { Task, TaskInput, TaskStatus } from '../types/task'
 
 export function getTasks(
   session: AuthSession,
@@ -143,4 +143,15 @@ export function completeTask(
     session,
     signal,
   )
+}
+
+export function changeTaskStatus(
+  taskId: number,
+  status: TaskStatus,
+  session: AuthSession,
+): Promise<Task> {
+  return apiRequest<Task>(`/api/tasks/${taskId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  }, session)
 }
