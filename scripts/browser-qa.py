@@ -63,7 +63,7 @@ try:
         page.get_by_role("button", name="Clear filters").click()
         capture(page, "03-projects-en-light-desktop")
         page.get_by_role("link", name="Interview Workspace", exact=True).click()
-        expect(page.get_by_role("button", name="Architecture notes")).to_be_visible()
+        expect(page.locator("button.document-open").filter(has_text="Architecture notes")).to_be_visible()
         project_url = page.url
         page.get_by_role("button", name="New document", exact=True).click()
         page.get_by_label("Title", exact=True).fill("Browser QA note")
@@ -134,7 +134,7 @@ try:
         watch(vp)
         login(vp, "viewer")
         vp.goto(project_url)
-        expect(vp.get_by_role("button", name="Architecture notes")).to_be_visible()
+        expect(vp.locator("button.document-open").filter(has_text="Architecture notes")).to_be_visible()
         expect(vp.get_by_role("button", name="New document")).to_have_count(0)
         expect(vp.get_by_role("button", name="Edit project")).to_have_count(0)
         vp.goto(BASE + "/tasks")
