@@ -18,17 +18,24 @@ final class DemoMaintenance {
     private static final int MAX_FAILURES = 3;
     private final DemoLeaseRegistry registry;
     private final DemoSlotReset reset;
+    private final Runnable ownershipCheck;
     private final EnumMap<DemoLeaseRegistry.Slot, Integer> failures =
             new EnumMap<>(DemoLeaseRegistry.Slot.class);
 
     DemoMaintenance(DemoLeaseRegistry registry, DemoSlotReset reset) {
+        this(registry, reset, () -> {});
+    }
+
+    DemoMaintenance(DemoLeaseRegistry registry, DemoSlotReset reset, Runnable ownershipCheck) {
         this.registry = Objects.requireNonNull(registry);
+        this.ownershipCheck = Objects.requireNonNull(ownershipCheck);
         this.reset = Objects.requireNonNull(reset);
     }
 
     @Scheduled(initialDelayString = "${app.demo.reset.initial-delay-ms:1000}",
                fixedDelayString = "${app.demo.reset.interval-ms:30000}")
     synchronized void tick() {
+        ownershipCheck.run();
         for (var slot : DemoLeaseRegistry.Slot.values()) {
             var state = registry.state(slot);
             if (state != DemoLeaseRegistry.State.QUARANTINED
