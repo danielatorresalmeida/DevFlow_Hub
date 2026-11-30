@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { createDocument, deleteDocument, getAttachments, getDocuments, updateDocument, uploadAttachment } from '../api/documentsApi'
+import { createDocument, deleteAttachment, deleteDocument, getAttachments, getDocuments, updateDocument, uploadAttachment } from '../api/documentsApi'
 import { apiDownload } from '../api/apiClient'
 import type { AttachmentMetadata, WorkspaceDocument } from '../api/documentsApi'
 import { getProjectMembers } from '../api/projectMembershipsApi'
@@ -49,6 +49,18 @@ function AttachmentList({ documentId, session, canManage }: { documentId: number
     finally { running.current = false; setBusy(false) }
   }
 
+  async function removeAttachment(item: AttachmentMetadata) {
+    if (!canManage || running.current || !window.confirm(`Delete "${item.originalFilename}"? This cannot be undone.`)) return
+    running.current = true
+    setBusy(true); setActionError(null); setNotice(null)
+    try {
+      await deleteAttachment(item.id, session)
+      setAttachments((current) => (current ?? []).filter((entry) => entry.id !== item.id))
+      setNotice('Attachment deleted.')
+    } catch (failure) { setActionError(errorText(failure)) }
+    finally { running.current = false; setBusy(false) }
+  }
+
   async function download(item: AttachmentMetadata) {
     if (running.current) return
     running.current = true
@@ -83,10 +95,11 @@ function AttachmentList({ documentId, session, canManage }: { documentId: number
             <strong>{item.originalFilename}</strong>
             <span>{item.contentType ?? 'Unknown type'} · {item.sizeBytes.toLocaleString()} bytes</span>
             <button type="button" className="secondary-button" disabled={busy} onClick={() => void download(item)} aria-label={`Download ${item.originalFilename}`}>Download</button>
+            {canManage && <button type="button" className="task-action-button task-action-button--danger" disabled={busy} onClick={() => void removeAttachment(item)} aria-label={`Delete ${item.originalFilename}`}>Delete attachment</button>}
           </li>)}</ul>}
       {canManage && attachments !== null && !error && <form className="document-editor" onSubmit={(event) => void upload(event)}>
         <label>Attach file<input ref={inputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
-        <p className="document-hint">PDF, PNG, JPEG, DOCX or UTF-8 TXT · maximum 10 MB.</p>
+        <p className="document-hint">PDF, PNG, JPEG, DOCX or UTF-8 TXT · maximum 10 MiB per file, 20 files and 50 MiB per document.</p>
         <button type="submit" className="task-action-button task-action-button--primary" disabled={!file || busy}>Upload file</button>
       </form>}
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
@@ -184,7 +197,7 @@ function DocumentWorkspace({ kind, parentId, projectId, standaloneAssigneeId, pr
   }
 
   async function remove(doc: WorkspaceDocument) {
-    if (inFlight.current || !canManage || !window.confirm(`Delete "${doc.title}" and its attachment metadata? This cannot be undone.`)) return
+    if (inFlight.current || !canManage || !window.confirm(`Delete "${doc.title}" and its attachments? This cannot be undone.`)) return
     inFlight.current = true
     setBusy(true)
     setActionError(null)
