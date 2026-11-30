@@ -79,7 +79,7 @@ A successful run includes `All local document authorization checks passed.` and 
 
 ## Real screenshots
 
-Captured on 2026-09-20 from the running React application and local PostgreSQL demo, in the browser's narrow responsive viewport. No mockups. The task description includes a saved edit from the walkthrough. Full-page dashboard/task images can be opened at their original size.
+The images embedded below are historical captures from 2026-09-20, not the current workspace UI. They were captured from the running React application and local PostgreSQL demo, in the browser's narrow responsive viewport. No mockups. For current verified baseline captures, download the `devflow-browser-qa` artifact from [run 191](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46490028564) (commit `c004318`, 22 screens); see [Browser QA](BROWSER_QA.md). The task description includes a saved edit from the walkthrough. Full-page dashboard/task images can be opened at their original size.
 
 | Login | Project detail | Read-only membership |
 |---|---|---|
