@@ -153,6 +153,17 @@ public class TaskService {
     }
 
     @Transactional
+    public Task changeStatus(Long id, String status) {
+        Task task = taskAccessService.getRequiredForManagement(id);
+        DomainValues.requireAllowed(status, DomainValues.TaskStatus.ALL, "Task status");
+        if (Boolean.TRUE.equals(task.getTimerActive())) {
+            throw new InvalidOperationException("Pause the active timer before changing task status.");
+        }
+        task.setStatus(status);
+        return taskRepository.save(task);
+    }
+
+    @Transactional
     public void delete(Long id) {
         Task task = taskAccessService
                 .getRequiredForManagement(id);
