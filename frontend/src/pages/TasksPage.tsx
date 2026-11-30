@@ -497,15 +497,11 @@ export function TasksPage() {
                 <div className="tasks-summary">
                   <p>
                     <strong>{tasks.length}</strong>{' '}
-                    {tasks.length === 1 ? 'task' : 'tasks'}
+                    {translate(tasks.length === 1 ? 'task' : 'tasks')}
                   </p>
 
                   <p>
-                    <strong>{activeTimerCount}</strong>{' '}
-                    active{' '}
-                    {activeTimerCount === 1
-                      ? 'timer'
-                      : 'timers'}
+                    {translate(activeTimerCount === 1 ? '{count} active timer' : '{count} active timers', { count: activeTimerCount })}
                   </p>
                 </div>
 
