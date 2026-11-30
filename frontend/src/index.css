@@ -2016,3 +2016,38 @@ h1 {
   .workspace-dashboard .dashboard-section-heading { align-items: flex-start; flex-wrap: wrap; gap: 8px; }
   .workspace-metrics .metric-card { padding: 12px; min-height: 118px; }
 }
+
+/* Project workspace */
+.project-overview-strip {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+}
+.project-overview-item {
+  display: grid; text-align: left; gap: 9px; padding: 16px;
+  color: var(--workspace-ink); background: #f8faff; cursor: pointer;
+  border: 1px solid var(--workspace-line); border-radius: 12px;
+}
+.project-overview-item span { font-size: .82rem; font-weight: 650; color: #526071; }
+.project-overview-item strong { font-size: 1.65rem; }
+.project-overview-item[aria-pressed="true"] { border-color: #3859b7; background: #edf2ff; }
+.project-overview-item[aria-pressed="true"] span { color: #29499f; }
+.workspace-filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.workspace-filter-bar label { display: grid; gap: 6px; font-size: .8rem; font-weight: 650; color: #344054; }
+.workspace-filter-bar label:first-child { flex: 1 1 240px; min-width: 0; }
+.workspace-filter-bar input, .workspace-filter-bar select {
+  min-height: 42px; width: 100%; padding: 9px 12px;
+  background: white; color: var(--workspace-ink); border: 1px solid #cfd6df; border-radius: 8px;
+}
+.workspace-filter-bar button { min-height: 42px; }
+.workspace-projects .project-card { border-radius: 12px; border-color: var(--workspace-line); }
+.project-progress { display: grid; gap: 8px; font-size: .8rem; color: #526071; }
+.project-progress progress { width: 100%; height: 8px; border: 0; border-radius: 8px; accent-color: #32946e; }
+.project-progress progress::-webkit-progress-bar { background: #e9edf4; border-radius: 8px; }
+.project-progress progress::-webkit-progress-value { background: #32946e; border-radius: 8px; }
+.project-progress progress::-moz-progress-bar { background: #32946e; border-radius: 8px; }
+.workspace-projects :is(a, button, input, select):focus-visible {
+  outline: 3px solid #3859b7; outline-offset: 3px;
+}
+@media (max-width: 680px) {
+  .project-overview-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-filter-bar label { flex: 1 1 100%; }
+}
