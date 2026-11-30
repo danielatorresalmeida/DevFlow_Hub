@@ -135,6 +135,14 @@ for slot in a b; do
 done
 echo "Public demo seed, refusal, fixture integrity, database grants and independent writes passed."
 
+# Exercise storage constraints with real, unprivileged application connections.
+(
+  export DEVFLOW_TEST_SLOT_A_PASSWORD="$(cat "$tmp/a")"
+  export DEVFLOW_TEST_SLOT_B_PASSWORD="$(cat "$tmp/b")"
+  python3 "$root/scripts/test-public-demo-resource-guards.py"
+)
+
+
 # Browser job reuses the same guarded provisioning and grants, but not the
 # Maven integration tests. Secrets stay in this subprocess and never in artifacts.
 if [[ "${1:-}" == "--browser" ]]; then
@@ -208,5 +216,7 @@ fi
   export DEVFLOW_TEST_SLOT_B_MARKER="$(cat "$tmp/marker-b")"
   bash ./mvnw --batch-mode -Dtest=DemoSlotResetTest test
   bash ./mvnw --batch-mode -Dtest=DemoRuntimeProfileTest test
+  # Re-check protected counters after multiple transactional resets.
+  python3 "$root/scripts/test-public-demo-resource-guards.py"
 )
 
