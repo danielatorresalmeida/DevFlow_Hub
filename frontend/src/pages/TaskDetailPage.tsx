@@ -342,6 +342,10 @@ export function TaskDetailPage() {
   }
 
   function handleTaskSaved(updatedTask: Task) {
+    if (task?.projectId !== updatedTask.projectId) {
+      setProjectRole(null)
+      setReloadVersion(current => current + 1)
+    }
     setTask(updatedTask)
     setProjectName(
       resolveProjectName(updatedTask, projects),
