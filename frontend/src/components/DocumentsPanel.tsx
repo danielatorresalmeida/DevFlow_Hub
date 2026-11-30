@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { createDocument, deleteDocument, getAttachments, getDocuments, updateDocument } from '../api/documentsApi'
+import { createDocument, deleteDocument, getAttachments, getDocuments, updateDocument, uploadAttachment } from '../api/documentsApi'
+import { apiDownload } from '../api/apiClient'
 import type { AttachmentMetadata, WorkspaceDocument } from '../api/documentsApi'
 import { getProjectMembers } from '../api/projectMembershipsApi'
 import type { AuthSession } from '../types/auth'
@@ -19,9 +20,51 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'The request could not be completed.'
 }
 
-function AttachmentList({ documentId, session }: { documentId: number; session: AuthSession }) {
+function AttachmentList({ documentId, session, canManage }: { documentId: number; session: AuthSession; canManage: boolean }) {
   const [attachments, setAttachments] = useState<AttachmentMetadata[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const running = useRef(false)
+
+  async function upload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canManage || !file || running.current) return
+    if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+      setActionError('Choose a non-empty file of at most 10 MB.')
+      return
+    }
+    running.current = true
+    setBusy(true); setActionError(null); setNotice(null)
+    try {
+      const saved = await uploadAttachment(documentId, file, session)
+      setAttachments((current) => [...(current ?? []).filter((item) => item.id !== saved.id), saved])
+      setFile(null)
+      if (inputRef.current) inputRef.current.value = ''
+      setNotice('Attachment uploaded.')
+    } catch (failure) { setActionError(errorText(failure)) }
+    finally { running.current = false; setBusy(false) }
+  }
+
+  async function download(item: AttachmentMetadata) {
+    if (running.current) return
+    running.current = true
+    setBusy(true); setActionError(null); setNotice(null)
+    try {
+      const blob = await apiDownload(`/api/attachments/${item.id}/content`, session)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = item.originalFilename
+      document.body.append(link)
+      try { link.click() } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
+    } catch (failure) { setActionError(errorText(failure)) }
+    finally { running.current = false; setBusy(false) }
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     void getAttachments(documentId, session, controller.signal).then((items) => {
@@ -39,8 +82,16 @@ function AttachmentList({ documentId, session }: { documentId: number; session: 
           <ul>{attachments.map((item) => <li key={item.id}>
             <strong>{item.originalFilename}</strong>
             <span>{item.contentType ?? 'Unknown type'} · {item.sizeBytes.toLocaleString()} bytes</span>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => void download(item)} aria-label={`Download ${item.originalFilename}`}>Download</button>
           </li>)}</ul>}
-      <p className="document-hint">Attachment metadata only. File upload and download are not yet available.</p>
+      {canManage && attachments !== null && !error && <form className="document-editor" onSubmit={(event) => void upload(event)}>
+        <label>Attach file<input ref={inputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
+        <p className="document-hint">PDF, PNG, JPEG, DOCX or UTF-8 TXT · maximum 10 MB.</p>
+        <button type="submit" className="task-action-button task-action-button--primary" disabled={!file || busy}>Upload file</button>
+      </form>}
+      {actionError && <p className="form-error" role="alert">{actionError}</p>}
+      {notice && <p role="status">{notice}</p>}
+      <p className="document-hint">Only download files from trusted collaborators. Older metadata-only attachments may not have content.</p>
     </div>
   )
 }
@@ -185,7 +236,7 @@ function DocumentWorkspace({ kind, parentId, projectId, standaloneAssigneeId, pr
                 <button className="task-action-button task-action-button--danger" type="button" disabled={busy || editor !== null} onClick={() => void remove(doc)} aria-label={`Delete ${doc.title}`}>Delete</button>
               </div>}
             </div>
-            {openedId === doc.id && <><p className="document-content">{doc.content || 'No content.'}</p><AttachmentList documentId={doc.id} session={session} /></>}
+            {openedId === doc.id && <><p className="document-content">{doc.content || 'No content.'}</p><AttachmentList key={doc.id} documentId={doc.id} session={session} canManage={canManage} /></>}
           </article>)}
         </div>
       </>}
