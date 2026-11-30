@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { ApiClientError } from '../api/apiClient'
 import { getCollaborators } from '../api/collaboratorsApi'
 import { getProjects } from '../api/projectsApi'
+import { getTasks } from '../api/tasksApi'
+import type { Task } from '../types/task'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/AppHeader'
 import { ProjectForm } from '../components/ProjectForm'
@@ -64,6 +66,10 @@ export function ProjectsPage() {
     useState<string | null>(null)
 
   const [reloadVersion, setReloadVersion] = useState(0)
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [sort, setSort] = useState('name')
+  const [visibleTasks, setVisibleTasks] = useState<Task[] | null>(null)
 
   useEffect(() => {
     if (!session) {
@@ -76,6 +82,7 @@ export function ProjectsPage() {
     async function loadProjects() {
       setIsLoading(true)
       setErrorMessage(null)
+      setVisibleTasks(null)
 
       try {
         const [
@@ -111,8 +118,15 @@ export function ProjectsPage() {
           }),
         )
 
+        if (controller.signal.aborted) return
         setCollaborators(collaboratorResponse)
         setProjects(projectItems)
+        // Progress is optional; a task request failure must not hide projects.
+        void getTasks(currentSession, controller.signal).then((tasks) => {
+          if (!controller.signal.aborted) setVisibleTasks(tasks)
+        }).catch(() => {
+          if (!controller.signal.aborted) setVisibleTasks(null)
+        })
       } catch (error) {
         if (controller.signal.aborted) {
           return
@@ -148,6 +162,34 @@ export function ProjectsPage() {
     return null
   }
 
+  const search = query.trim().toLocaleLowerCase()
+  const filteredProjects = projects.filter((project) =>
+    (statusFilter === 'ALL' || project.status === statusFilter) &&
+    [project.name, project.description ?? '', project.managerName]
+      .some((value) => value.toLocaleLowerCase().includes(search)),
+  ).sort((a, b) => {
+    if (sort === 'deadline') {
+      if (a.endDate && !b.endDate) return -1
+      if (!a.endDate && b.endDate) return 1
+      if (a.endDate && b.endDate && a.endDate !== b.endDate) return a.endDate.localeCompare(b.endDate)
+    }
+    return a.name.localeCompare(b.name) || a.id - b.id
+  })
+  const taskProgress = new Map<number, { total: number; completed: number }>()
+  for (const task of visibleTasks ?? []) {
+    if (task.projectId === null) continue
+    const counts = taskProgress.get(task.projectId) ?? { total: 0, completed: 0 }
+    counts.total += 1
+    if (task.status === 'COMPLETED') counts.completed += 1
+    taskProgress.set(task.projectId, counts)
+  }
+
+  function clearFilters() {
+    setQuery('')
+    setStatusFilter('ALL')
+    setSort('name')
+  }
+
   function handleRetry() {
     setReloadVersion((current) => current + 1)
   }
@@ -177,11 +219,11 @@ export function ProjectsPage() {
   }
 
   return (
-    <main className="page">
+    <main className="page workspace-projects">
       <section className="card card--wide">
         <AppHeader
           title="Projects"
-          description="Review the projects currently registered in the workspace."
+          description="Find and organise the projects you can access."
         />
 
         <div
@@ -276,17 +318,43 @@ export function ProjectsPage() {
             !errorMessage &&
             projects.length > 0 && (
               <>
-                <div className="projects-summary">
-                  <p>
-                    <strong>{projects.length}</strong>{' '}
-                    {projects.length === 1
-                      ? 'project'
-                      : 'projects'}
-                  </p>
+                <section className="project-overview-strip" aria-label="Project overview">
+                  {[{ label: 'All projects', value: 'ALL' }, { label: 'Planned', value: 'PLANNED' },
+                    { label: 'In progress', value: 'IN_PROGRESS' }, { label: 'Completed', value: 'COMPLETED' }]
+                    .map(({ label, value }) => (
+                      <button key={value} type="button" className="project-overview-item"
+                        aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
+                        <span>{label}</span>
+                        <strong>{value === 'ALL' ? projects.length : projects.filter((p) => p.status === value).length}</strong>
+                      </button>
+                    ))}
+                </section>
+                <div className="workspace-filter-bar">
+                  <label>Search projects
+                    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+                      placeholder="Name, description or manager" />
+                  </label>
+                  <label>Sort by
+                    <select value={sort} onChange={(event) => setSort(event.target.value)}>
+                      <option value="name">Name</option>
+                      <option value="deadline">End date (earliest first)</option>
+                    </select>
+                  </label>
+                  <button type="button" className="secondary-button" onClick={clearFilters}>Clear filters</button>
                 </div>
-
+                <div className="projects-summary">
+                  <p role="status">Showing <strong>{filteredProjects.length}</strong> of {projects.length} projects</p>
+                </div>
+                {filteredProjects.length === 0 && (
+                  <section className="dashboard-state">
+                    <h2>No matching projects</h2>
+                    <p>Try a different search or clear the filters.</p>
+                  </section>
+                )}
                 <div className="projects-grid">
-                  {projects.map((project) => (
+                  {filteredProjects.map((project) => {
+                    const progress = taskProgress.get(project.id) ?? { total: 0, completed: 0 }
+                    return (
                     <article
                       className="project-card"
                       key={project.id}
@@ -297,7 +365,7 @@ export function ProjectsPage() {
                             Project #{project.id}
                           </span>
 
-                          <h2>{project.name}</h2>
+                          <h2><Link className="workspace-item-link" to={`/projects/${project.id}`}>{project.name}</Link></h2>
                         </div>
 
                         <span
@@ -335,10 +403,21 @@ export function ProjectsPage() {
                         </div>
                       </dl>
 
+                      <div className="project-progress">
+                        {visibleTasks === null ? (
+                          <span>Task progress unavailable</span>
+                        ) : progress.total === 0 ? (
+                          <span>No visible tasks</span>
+                        ) : (
+                          <>
+                            <span>{progress.completed} of {progress.total} visible tasks completed</span>
+                            <progress value={progress.completed} max={progress.total} aria-label={`Task completion for ${project.name}`} />
+                          </>
+                        )}
+                      </div>
                       <footer className="project-card-footer">
                         <span>
-                          Review the project information and
-                          its associated tasks.
+                          Project workspace
                         </span>
 
                         <Link
@@ -349,7 +428,8 @@ export function ProjectsPage() {
                         </Link>
                       </footer>
                     </article>
-                  ))}
+                    )
+                  })}
                 </div>
               </>
             )}
