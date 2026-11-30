@@ -20,6 +20,10 @@ final class DemoRoutingDataSource extends AbstractDataSource {
         LeaseUnavailable() { super("Demo lease unavailable"); }
     }
 
+    static final class LeaseBusy extends IllegalStateException {
+        LeaseBusy() { super("Demo session is busy"); }
+    }
+
     private final DemoLeaseRegistry registry;
     private final DataSource slotA;
     private final DataSource slotB;
@@ -46,8 +50,7 @@ final class DemoRoutingDataSource extends AbstractDataSource {
             throw new IllegalStateException("Demo scope must start before any transaction");
         }
         ownershipCheck.run();
-        try (var permit = registry.acquire(lease)
-                .orElseThrow(() -> new LeaseUnavailable())) {
+        try (var permit = registry.acquireForScope(lease)) {
             context.set(permit.slot());
             try {
                 return work.get();
