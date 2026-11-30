@@ -14,6 +14,7 @@ Cria uma instalação nova da base de dados, incluindo:
 - tabela `internal_programs`;
 - tabela `documents`;
 - tabela `attachments`;
+- tabela `project_memberships`;
 - papel global `collaborators.system_role`;
 - chaves estrangeiras;
 - restrições de domínio;
@@ -133,6 +134,10 @@ A instalação normal cria apenas o esquema. O seed opcional `demo_seed.sql` exi
 Seguir [o guia de demonstração](../docs/DEMO.md) para configurar PostgreSQL, iniciar a aplicação e reproduzir permissões. ADMIN não recebe acesso automático aos projetos. O bootstrap administrativo de instalações normais é independente da demo.
 
 Contas criadas pelo antigo seed não são alteradas nem removidas automaticamente. Rever contas e passwords públicas em bases existentes antes de qualquer utilização fora da demonstração local.
+
+## Instalação através do pgAdmin 4
+
+Com o serviço PostgreSQL em execução, ligar ao servidor local, criar a base `devflow_hub` em **Databases > Create > Database**, selecioná-la e abrir **Tools > Query Tool**. Abrir `database/devflow_hub.sql` e executar o script completo. Atualizar **Schemas > public > Tables** e confirmar as sete tabelas do modelo. Para migrações de instalações existentes, usar a ordem e as precauções indicadas acima. Não executar o seed de demonstração numa base real.
 
 ## Verificação rápida
 
