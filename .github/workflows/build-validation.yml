@@ -111,6 +111,7 @@ jobs:
       DB_PASSWORD: local-ci-only
       DEVFLOW_BOOTSTRAP_ADMIN_ENABLED: 'false'
       PORT: '8080'
+      ATTACHMENT_FILE_MODE: trusted-local
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
