@@ -8,6 +8,8 @@ import {
 import { ApiClientError } from '../api/apiClient'
 import { getCollaborators } from '../api/collaboratorsApi'
 import { getProjects } from '../api/projectsApi'
+import { getProjectMembers } from '../api/projectMembershipsApi'
+import type { ProjectMembershipRole } from '../types/projectMembership'
 import {
   completeTask,
   deleteTask,
@@ -168,6 +170,7 @@ export function TaskDetailPage() {
   const hasValidTaskId =
     Number.isSafeInteger(taskId) && taskId > 0
 
+  const [projectRole, setProjectRole] = useState<ProjectMembershipRole | null>(null)
   const [task, setTask] = useState<Task | null>(null)
   const [projects, setProjects] = useState<Project[]>([])
   const [collaborators, setCollaborators] = useState<
@@ -209,6 +212,8 @@ export function TaskDetailPage() {
 
     async function loadTaskDetail() {
       setIsLoading(true)
+      setProjectRole(null)
+      setIsEditing(false)
       setIsNotFound(false)
       setErrorMessage(null)
       setActionMessage(null)
@@ -235,7 +240,18 @@ export function TaskDetailPage() {
           ),
         ])
 
+        if (controller.signal.aborted) return
         setTask(taskResponse)
+        if (taskResponse.projectId !== null) {
+          try {
+            const members = await getProjectMembers(taskResponse.projectId, currentSession, controller.signal)
+            if (controller.signal.aborted) return
+            setProjectRole(members.find(member => member.collaboratorId === currentSession.collaborator.id && member.status === 'ACTIVE')?.role ?? null)
+          } catch {
+            if (controller.signal.aborted) return
+            setProjectRole(null)
+          }
+        }
         setProjects(projectResponse)
         setCollaborators(collaboratorResponse)
         setProjectName(
@@ -317,6 +333,10 @@ export function TaskDetailPage() {
     return null
   }
 
+  const ownTask = task?.assigneeId === session.collaborator.id
+  const canManage = Boolean(task && (task.projectId === null ? ownTask : projectRole === 'OWNER' || projectRole === 'MANAGER' || (projectRole === 'CONTRIBUTOR' && ownTask)))
+  const canTrack = Boolean(task && ownTask && (task.projectId === null || (projectRole !== null && projectRole !== 'VIEWER')))
+
   function handleRetry() {
     setReloadVersion((current) => current + 1)
   }
@@ -339,7 +359,7 @@ export function TaskDetailPage() {
   }
 
   async function handleDelete(): Promise<void> {
-    if (!task || !session || isDeleting) {
+    if (!task || !session || isDeleting || !canManage) {
       return
     }
 
@@ -379,7 +399,7 @@ export function TaskDetailPage() {
   async function runTaskAction(
     action: TaskAction,
   ): Promise<void> {
-    if (!session || !task) {
+    if (!session || !task || !canTrack) {
       return
     }
 
@@ -566,7 +586,7 @@ export function TaskDetailPage() {
             !errorMessage &&
             task && (
               <>
-                <section className="task-management-toolbar">
+                {canManage && <section className="task-management-toolbar">
                   <div>
                     <p className="eyebrow">
                       {translate("Task management")}
@@ -605,9 +625,9 @@ export function TaskDetailPage() {
                         : translate("Delete task")}
                     </button>
                   </div>
-                </section>
+                </section>}
 
-                {isEditing && (
+                {isEditing && canManage && (
                   <TaskForm
                     mode="edit"
                     session={session}
@@ -753,7 +773,7 @@ export function TaskDetailPage() {
                       </p>
                     </div>
 
-                    {task.status === 'COMPLETED' ? (
+                    {!canTrack ? <p>{translate('Read-only or access not confirmed')}</p> : task.status === 'COMPLETED' ? (
                       <p className="task-completed-message">
                         {translate("This task is completed and its timer cannot be restarted.")}
                       </p>
@@ -820,7 +840,7 @@ export function TaskDetailPage() {
                   </section>
                 </section>
                 <DocumentsPanel kind="tasks" parentId={task.id} projectId={task.projectId}
-                  standaloneAssigneeId={task.assigneeId} session={session} />
+                  standaloneAssigneeId={task.assigneeId} projectRole={projectRole} session={session} />
               </>
             )}
         </div>
