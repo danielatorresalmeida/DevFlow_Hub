@@ -16,6 +16,10 @@ import java.util.function.Supplier;
  * leaving the scope; asynchronous work and escaped JDBC/JPA resources are unsupported.
  */
 final class DemoRoutingDataSource extends AbstractDataSource {
+    static final class LeaseUnavailable extends IllegalStateException {
+        LeaseUnavailable() { super("Demo lease unavailable"); }
+    }
+
     private final DemoLeaseRegistry registry;
     private final DataSource slotA;
     private final DataSource slotB;
@@ -36,7 +40,7 @@ final class DemoRoutingDataSource extends AbstractDataSource {
             throw new IllegalStateException("Demo scope must start before any transaction");
         }
         try (var permit = registry.acquire(lease)
-                .orElseThrow(() -> new IllegalStateException("Demo lease unavailable"))) {
+                .orElseThrow(() -> new LeaseUnavailable())) {
             context.set(permit.slot());
             try {
                 return work.get();
