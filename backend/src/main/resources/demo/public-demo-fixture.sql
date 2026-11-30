@@ -1,4 +1,21 @@
 -- Canonical fixture body; run only inside a guarded provisioning/reset transaction.
+-- Defence in depth: even direct execution must target a provisioned, empty slot.
+DO $ BEGIN
+    IF current_database() NOT IN ('devflow_public_demo_a', 'devflow_public_demo_b') THEN
+        RAISE EXCEPTION 'Canonical fixture requires an allowlisted demo slot';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM devflow_demo_control.slot_identity
+        WHERE singleton AND database_name = current_database()) THEN
+        RAISE EXCEPTION 'Canonical fixture requires a provisioned slot identity';
+    END IF;
+    IF EXISTS (SELECT 1 FROM collaborators) OR EXISTS (SELECT 1 FROM projects)
+        OR EXISTS (SELECT 1 FROM tasks) OR EXISTS (SELECT 1 FROM internal_programs)
+        OR EXISTS (SELECT 1 FROM documents) OR EXISTS (SELECT 1 FROM attachments)
+        OR EXISTS (SELECT 1 FROM project_memberships) OR EXISTS (SELECT 1 FROM attachment_cleanup_queue) THEN
+        RAISE EXCEPTION 'Canonical fixture requires empty tables';
+    END IF;
+END $;
+
 -- Random high-entropy secrets are hashed and discarded, never displayed or returned.
 -- Future lease allocation will issue a server-side session for the visitor account.
 INSERT INTO collaborators (name, email, password, role, system_role, active)
@@ -99,7 +116,13 @@ DO $$ BEGIN
     IF (SELECT count(*) FROM collaborators) <> 6 OR (SELECT count(*) FROM projects) <> 4
         OR (SELECT count(*) FROM project_memberships) <> 14 OR (SELECT count(*) FROM tasks) <> 17
         OR (SELECT count(*) FROM documents) <> 8 OR (SELECT count(*) FROM internal_programs) <> 1
-        OR EXISTS (SELECT 1 FROM collaborators WHERE system_role <> 'USER')
+        OR EXISTS (SELECT 1 FROM attachments) OR EXISTS (SELECT 1 FROM attachment_cleanup_queue)
+        OR EXISTS (SELECT 1 FROM collaborators WHERE system_role <> 'USER' OR NOT active)
+        OR (SELECT count(*) FROM project_memberships m JOIN collaborators c ON c.id=m.collaborator_id
+            WHERE c.email='visitor@workspace.example' AND m.status='ACTIVE') <> 3
+        OR EXISTS (SELECT 1 FROM projects p WHERE NOT EXISTS (SELECT 1 FROM project_memberships m
+            WHERE m.project_id=p.id AND m.collaborator_id=p.manager_id AND m.status='ACTIVE'
+              AND m.role IN ('OWNER','MANAGER')))
         OR EXISTS (SELECT 1 FROM tasks t WHERE t.project_id IS NOT NULL AND t.assignee_id IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM project_memberships m WHERE m.project_id=t.project_id
                 AND m.collaborator_id=t.assignee_id AND m.status='ACTIVE')) THEN
