@@ -100,8 +100,8 @@ Until `createdById` exists, contributor-owned update and delete operations remai
 
 | Method and path | Required authorization | Important validation | Delivery |
 |---|---|---|---|
-| `GET /api/attachments/{id}` | View resolved document parent | Resolve attachment -> document -> project/task | Attachment authorization PR |
-| `GET /api/documents/{documentId}/attachments` | View document | Authorize document before listing metadata | Attachment authorization PR |
+| `GET /api/attachments/{id}` | View resolved document parent | Resolve attachment -> document -> project/task | PR #60 (development candidate) |
+| `GET /api/documents/{documentId}/attachments` | View document | Authorize document before listing metadata | PR #60 (development candidate) |
 
 ### Planned content endpoints
 
