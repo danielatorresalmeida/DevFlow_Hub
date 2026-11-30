@@ -2472,3 +2472,36 @@ h1 {
   .workspace-filter-bar label { flex: 1 1 100%; }
   .workspace-calendar .workspace-filter-bar label:first-child, .workspace-calendar .workspace-filter-bar label:nth-child(2) { flex: 1 1 100%; }
 }
+
+/* Continuous task ranges, clipped at week boundaries rather than repeated per day. */
+.calendar-week-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 0;
+  min-height: 112px;
+  position: relative;
+}
+.calendar-week-row .calendar-day {
+  min-height: 0;
+  padding: 5px 8px;
+  grid-column-end: span 1;
+}
+.calendar-week-row .calendar-day:nth-child(7n) { border-right: 0; }
+.calendar-week-row .calendar-day-number { position: relative; z-index: 1; }
+.calendar-range {
+  z-index: 2;
+  min-width: 0;
+  align-self: center;
+  margin: 2px 3px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.calendar-range--before { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+.calendar-range--after { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+.calendar-range:hover { text-decoration: underline; }
+.calendar-range:focus-visible { z-index: 3; }
