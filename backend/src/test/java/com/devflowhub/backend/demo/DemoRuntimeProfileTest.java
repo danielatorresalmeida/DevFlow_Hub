@@ -76,6 +76,7 @@ class DemoRuntimeProfileTest {
     void localHttpSessionsUseExistingControllersWithoutCrossSlotWrites() throws Exception {
         var properties = configuration();
         properties.put("app.demo.http.enabled", "true");
+        properties.put("app.demo.http.max-writes", "1");
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(BackendApplication.class)
                 .profiles("demo-validation")
                 .initializers(application -> application.getEnvironment().getPropertySources()
@@ -132,6 +133,10 @@ class DemoRuntimeProfileTest {
                     "{\"status\":\"COMPLETED\"}", false).statusCode()).isEqualTo(200);
             assertThat(request(port, "GET", "/api/tasks/" + taskA, a, null, false).body()).contains("COMPLETED");
             assertThat(request(port, "GET", "/api/tasks/" + taskB, b, null, false).body()).contains("REVIEW");
+            assertThat(request(port, "PATCH", "/api/tasks/" + taskA + "/status", a,
+                    "{\"status\":\"REVIEW\"}", false).statusCode()).isEqualTo(429);
+            assertThat(request(port, "PATCH", "/api/tasks/" + taskB + "/status", b,
+                    "{\"status\":\"COMPLETED\"}", false).statusCode()).isEqualTo(200);
             assertThat(request(port, "POST", "/api/auth/login", a, "{}", false).statusCode()).isEqualTo(403);
             assertThat(request(port, "PUT", "/api/auth/change-password", a, "{}", false).statusCode()).isEqualTo(403);
             assertThat(request(port, "POST", "/api/collaborators", a, "{}", false).statusCode()).isEqualTo(403);
