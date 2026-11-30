@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import './index.css'
+import { initialiseTheme } from './theme/theme'
+
+initialiseTheme()
 
 const rootElement = document.getElementById('root')
 
