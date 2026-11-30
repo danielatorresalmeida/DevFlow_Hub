@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: guarded fixture, internal routing/JWT components, transactional reset and closed local validation profile with scheduled maintenance implemented; no public endpoint or deployment implemented. Current revision pending CI.
+Status: guarded fixture, internal routing/JWT, transactional reset, scheduled maintenance and opt-in local HTTP validation implemented; no hosted public endpoint or deployment. Current revision pending CI.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -97,6 +97,20 @@ The new `demo-validation` profile is strictly local and opt-in (`DEVFLOW_DEMO_EN
 The CI script executes the reset proof and then `DemoRuntimeProfileTest` against the disposable service. The latter starts the actual Boot context with a random local port, waits for scheduled readiness, verifies denied HTTP requests, allocates two sessions internally, changes A, revokes A, verifies automatic restoration and old-token rejection while B remains leased. Unit tests cover bounded failure attempts and missing explicit opt-in. The latest candidate is pending CI.
 
 Remaining gates: confirm all four jobs and focused tests, enforce complete request/transaction/pool ownership and resource budgets, add a separate hosted runtime profile and HTTP session security boundary with all-endpoint integration tests, then frontend integration and hosting. Never enable public access using the closed validation profile or run reset tests on ordinary databases.
+
+## Local HTTP integration and process ownership
+
+[Run 238](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46509034793) at `a3383e8` passed all four jobs, including the corrected transactional reset and full closed Spring Boot profile/scheduled maintenance proof.
+
+This increment retains the loopback-only `demo-validation` profile and adds an additional default-off `DEVFLOW_DEMO_HTTP_ENABLED=true` switch for local HTTP testing. With the switch off, the chain denies every request. With the switch on, POST /api/demo/session allocates a READY slot, requires the X-DevFlow-Demo: 1 header, returns the existing LoginResponse with no-store, and returns 429 when capacity is unavailable. Allocation attempts are capped at 12 per minute per local process. This is not a public abuse-prevention policy.
+
+`DemoLocalHttpFilter` accepts only explicitly enumerated API methods/paths, validates a demo Bearer JWT, acquires the lease, verifies the synthetic visitor in the selected database and installs the cryptographically verified JwtAuthenticationToken before calling the existing controllers. Security and routing context are removed when synchronous work finishes. Async servlet dispatch is disabled for these calls. Ordinary login/password changes, collaborator and internal-program writes, file upload/download/deletion, and unspecified routes are rejected. Existing project/task/document/member permissions remain authoritative. There is no public deployment, frontend change, or hosted profile.
+
+`DemoExclusiveOwnership` holds dedicated PostgreSQL session advisory locks in both slots for the local process lifetime, acquired before the routed data source starts. A second cooperating runtime is rejected. New lease scopes and maintenance check both dedicated sessions and fail closed on detected connection loss; the guard does not reconnect. This is a local ownership guard, not distributed fencing: connection loss during an already admitted request, escaped JDBC resources, process failover and hostile/out-of-band database clients remain unresolved boundaries. Production must not share these databases across instances.
+
+The extended real Boot integration test starts the opt-in local HTTP mode, checks a competing runtime is denied, allocates two sessions, checks capacity and missing/invalid/revoked tokens, reads real project/task/document/member/dashboard/directory/program endpoints, changes a task status through the existing API and verifies the other slot is unchanged. Normal login, password change, administrative writes and file transfer requests must be denied. The earlier closed-profile test remains. Current revision pending CI.
+
+Remaining public gates include complete endpoint and concurrency coverage, bounded write/record/request/body budgets, connection lifecycle and failure fencing, explicit session end, frontend localisation and access, hosting feasibility and independent review. Do not expose this validation profile outside the local machine.
 
 ## Acceptance tests before any public deployment
 
