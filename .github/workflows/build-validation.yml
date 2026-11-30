@@ -492,3 +492,57 @@ jobs:
           path: ${{ runner.temp }}/qa-report/
           if-no-files-found: warn
           retention-days: 7
+
+  demo-container-staging:
+    name: Demo container staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate disposable staging credentials
+        run: |
+          echo "DEMO_SECRET_DIR=$RUNNER_TEMP/devflow-staging-secrets" >> "$GITHUB_ENV"
+          bash deploy/demo/create-staging-secrets.sh "$RUNNER_TEMP/devflow-staging-secrets"
+          bash -n deploy/demo/init-db.sh
+      - name: Validate compose and start closed staging
+        run: |
+          docker compose -f deploy/demo/compose.yaml --profile staging config -q
+          docker compose -f deploy/demo/compose.yaml --profile staging up -d --build
+      - name: Verify default-closed API
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=false
+          for i in {1..120}; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/projects || true)"
+            if [[ "$code" == 401 || "$code" == 403 ]]; then ready=true; break; fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+          code="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-DevFlow-Demo: 1' http://127.0.0.1:8081/api/demo/session)"
+          [[ "$code" == 401 || "$code" == 403 ]]
+      - name: Enable HTTP only on disposable loopback staging
+        env:
+          DEMO_HTTP_ENABLED: 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -f deploy/demo/compose.yaml --profile staging up -d --no-deps --force-recreate backend web
+          ready=false
+          for i in {1..120}; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/projects || true)"
+            if [[ "$code" == 401 ]] &&
+              docker compose -f deploy/demo/compose.yaml logs backend | grep 'Demo slot A restored and ready' >/dev/null &&
+              docker compose -f deploy/demo/compose.yaml logs backend | grep 'Demo slot B restored and ready' >/dev/null; then
+              ready=true; break
+            fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+          python3 deploy/demo/staging-smoke.py
+      - name: Inspect staging service status
+        if: always()
+        run: docker compose -f deploy/demo/compose.yaml --profile staging ps -a
+      - name: Remove disposable CI containers and volume
+        if: always()
+        run: docker compose -f deploy/demo/compose.yaml --profile staging down -v --remove-orphans
