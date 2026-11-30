@@ -5,6 +5,7 @@ on:
     branches:
       - develop
       - main
+      - codex/devflow-security-hardening
 
   push:
     branches:
@@ -79,3 +80,138 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+  postgres:
+    name: PostgreSQL integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: devflow_demo
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d devflow_demo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: local-ci-only
+      PGDATABASE: devflow_demo
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/devflow_demo
+      DB_USERNAME: postgres
+      DB_PASSWORD: local-ci-only
+      DEVFLOW_BOOTSTRAP_ADMIN_ENABLED: 'false'
+      PORT: '8080'
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Create fresh schema and demo fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 -f database/devflow_hub.sql
+          psql -v ON_ERROR_STOP=1 -f database/demo_seed.sql
+          psql -v ON_ERROR_STOP=1 -f database/tests/system_roles.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF current_database() <> 'devflow_demo' THEN
+              RAISE EXCEPTION 'CI fixture requires devflow_demo';
+            END IF;
+          END $$;
+          INSERT INTO attachments (document_id, original_filename, storage_key, content_type, size_bytes)
+          SELECT id, 'ci-notes.txt', 'ci/metadata-only', 'text/plain', 12
+          FROM documents WHERE title = 'Architecture notes';
+          SQL
+
+      - name: Package backend
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          ./mvnw --batch-mode -DskipTests package
+
+      - name: Verify live PostgreSQL API
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JWT_SECRET="$(openssl rand -base64 32)"
+          export OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY="$RUNNER_TEMP/devflow-object-storage"
+          java -jar backend/target/devflow-hub.jar > "$RUNNER_TEMP/devflow-api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for i in {1..90}; do
+            if ! kill -0 "$api_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/devflow-api.log"
+              exit 1
+            fi
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/projects || true)" = 401 ]; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/devflow-api.log"
+            exit 1
+          fi
+          pwsh -NoProfile -File scripts/demo-documents.ps1 -BaseUrl http://127.0.0.1:8080
+          export ATTACHMENT_ID="$(psql -At -v ON_ERROR_STOP=1 -c "SELECT id FROM attachments WHERE storage_key='ci/metadata-only'")"
+          export DOCUMENT_ID="$(psql -At -v ON_ERROR_STOP=1 -c "SELECT document_id FROM attachments WHERE storage_key='ci/metadata-only'")"
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+
+          base = 'http://127.0.0.1:8080'
+          def request(path, token=None, payload=None, expected=200):
+              headers = {'Content-Type': 'application/json'}
+              if token:
+                  headers['Authorization'] = 'Bearer ' + token
+              data = json.dumps(payload).encode() if payload is not None else None
+              req = urllib.request.Request(base + path, data=data, headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      status, body = response.status, response.read()
+              except urllib.error.HTTPError as error:
+                  status, body = error.code, error.read()
+              assert status == expected, f'{path}: expected {expected}, received {status}'
+              print(f'[PASS] {path} -> {status}')
+              return json.loads(body) if body and status == 200 else None
+
+          aid = int(os.environ['ATTACHMENT_ID'])
+          did = int(os.environ['DOCUMENT_ID'])
+          paths = [f'/api/attachments/{aid}', f'/api/documents/{did}/attachments']
+          for role in ('owner', 'viewer', 'outsider', 'admin'):
+              token = request('/api/auth/login', payload={
+                  'email': f'{role}@demo.example', 'password': 'DevFlowDemo-2026!'
+              })['accessToken']
+              allowed = role in ('owner', 'viewer')
+              for path in paths:
+                  result = request(path, token, expected=200 if allowed else 404)
+                  if allowed:
+                      rows = result if isinstance(result, list) else [result]
+                      assert any(row['id'] == aid for row in rows)
+                      assert all('storageKey' not in row and 'storage_key' not in row for row in rows)
+              request('/api/attachments/9223372036854775807', token, expected=404)
+          for path in paths:
+              request(path, expected=401)
+          print('All PostgreSQL attachment metadata authorization checks passed.')
+          PY
