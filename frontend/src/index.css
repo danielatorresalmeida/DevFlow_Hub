@@ -2330,3 +2330,145 @@ h1 {
   .workspace-topbar .app-header-account { width: 100%; }
   .workspace-topbar .workspace-account-popover { width: min(230px, 65vw); left: auto; right: 0; }
 }
+
+/* Workspace shell: a fixed desktop navigation rail and an independent content area. */
+:root { --sidebar-width: 236px; }
+.page:has(.workspace-header) {
+  display: block;
+  min-height: 100dvh;
+  padding: clamp(20px, 3vw, 42px);
+  background: var(--theme-workspace-canvas);
+}
+.card--wide:has(.workspace-header) {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.workspace-header { margin-bottom: 26px; padding-bottom: 20px; }
+.workspace-sidebar .sidebar-section-label {
+  margin: 0;
+  color: var(--theme-muted);
+  font-size: .75rem;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.workspace-sidebar .workspace-preferences {
+  display: grid;
+  gap: 12px;
+}
+.workspace-account summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  list-style: none;
+  min-width: 0;
+  padding: 4px 0;
+}
+.workspace-account summary::-webkit-details-marker { display: none; }
+.workspace-account summary::after { content: '⌄'; margin-left: auto; }
+.workspace-account[open] summary::after { transform: rotate(180deg); }
+.workspace-account-name { min-width: 0; overflow-wrap: anywhere; }
+.workspace-page-heading .description { font-size: 1rem; line-height: 1.65; }
+.workspace-page-heading .eyebrow { font-size: .76rem; letter-spacing: .07em; }
+.workspace-page-heading h1 { font-size: clamp(1.75rem, 3vw, 2.4rem); }
+.workspace-metrics .metric-card { min-height: 140px; }
+.workspace-metrics .metric-card span { font-size: .82rem; letter-spacing: .025em; }
+.workspace-metrics .metric-card small { font-size: .82rem; }
+.workspace-dashboard .dashboard-columns { align-items: start; }
+.workspace-directory { font-size: .85rem; }
+.projects-content, .tasks-content, .project-detail-content, .task-detail-content,
+.dashboard-content { min-width: 0; }
+.workspace-projects .projects-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+}
+.workspace-projects .project-card { background: var(--theme-surface); }
+.workspace-projects .project-card:only-child { max-width: 720px; }
+.project-overview-item span, .project-progress, .workspace-filter-bar label { font-size: .875rem; }
+.workspace-filter-bar input, .workspace-filter-bar select { min-width: 0; }
+.kanban-board { align-items: stretch; gap: 16px; }
+.kanban-column { min-height: 360px; padding: 14px; }
+.kanban-column h2 { font-size: 1rem; }
+.kanban-card { gap: 10px; padding: 14px; }
+.kanban-card .workspace-item-link { font-size: 1rem; line-height: 1.4; }
+.kanban-card p, .kanban-card small, .kanban-empty, .kanban-move { font-size: .85rem; }
+.kanban-move select { min-height: 40px; }
+.kanban-empty { padding: 18px 10px; text-align: center; border: 1px dashed var(--theme-control-line); border-radius: 8px; }
+.calendar-scroll { border: 1px solid var(--workspace-line); border-radius: 12px; }
+.calendar-grid { border: 0; border-radius: 0; gap: 0; min-width: 620px; }
+.calendar-day, .calendar-weekday { border-right: 1px solid var(--workspace-line); border-bottom: 1px solid var(--workspace-line); }
+.calendar-day:nth-child(7n), .calendar-weekday:nth-child(7n) { border-right: 0; }
+.calendar-day { min-height: 112px; padding: 9px; }
+.calendar-day--outside .calendar-day-number { color: var(--theme-muted); opacity: .8; }
+.calendar-chip, .calendar-task { font-size: .85rem; line-height: 1.4; }
+.calendar-hint, .calendar-agenda p { font-size: .875rem; }
+.calendar-agenda section { background: var(--theme-surface); }
+.workspace-calendar .workspace-filter-bar label:first-child { flex: 1 1 220px; }
+.workspace-calendar .workspace-filter-bar label:nth-child(2) { flex: 1 1 180px; }
+@media (min-width: 1100px) {
+  .page:has(.workspace-header) { padding-left: calc(var(--sidebar-width) + clamp(24px, 3vw, 48px)); }
+  .workspace-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--sidebar-width);
+    max-width: var(--sidebar-width);
+    height: 100dvh;
+    z-index: 20;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 18px;
+    padding: 24px 18px;
+    background: var(--theme-surface);
+    border-right: 1px solid var(--workspace-line);
+    border-bottom: 0;
+  }
+  .workspace-sidebar .workspace-brand { padding: 0 4px 12px; font-size: 1.05rem; }
+  .workspace-sidebar .app-nav { width: 100%; display: grid; gap: 5px; order: 0; }
+  .workspace-sidebar .app-nav-link { padding: 13px 12px; gap: 11px; font-size: .95rem; }
+  .workspace-sidebar .app-header-account {
+    margin-top: auto;
+    display: grid;
+    width: 100%;
+    gap: 16px;
+    padding-top: 20px;
+    border-top: 1px solid var(--workspace-line);
+    align-items: stretch;
+  }
+  .workspace-sidebar .theme-selector { display: grid; grid-template-columns: 1fr; gap: 5px; font-size: .82rem; }
+  .workspace-sidebar .theme-selector > svg { display: none; }
+  .workspace-sidebar .theme-selector select { width: 100%; min-height: 40px; font-size: .875rem; }
+  .workspace-sidebar .workspace-account-popover { position: static; width: 100%; margin-top: 8px; box-shadow: none; }
+  .workspace-sidebar .secondary-button { min-height: 40px; font-size: .875rem; }
+  .workspace-sidebar .workspace-account summary { font-size: .9rem; }
+}
+@media (min-width: 1100px) and (max-width: 1350px) {
+  .kanban-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1099px) {
+  .workspace-sidebar .sidebar-section-label { display: none; }
+  .workspace-sidebar .workspace-preferences { display: flex; flex-wrap: wrap; gap: 8px; }
+  .workspace-sidebar .app-header-account { gap: 12px; }
+  .workspace-sidebar .app-nav { order: 3; width: 100%; }
+}
+@media (max-width: 680px) {
+  .page:has(.workspace-header) { padding: 14px; }
+  .workspace-header { gap: 18px; margin-bottom: 20px; }
+  .workspace-sidebar { gap: 12px; }
+  .workspace-sidebar .app-header-account { flex: 1 1 100%; }
+  .workspace-sidebar .workspace-account-popover { position: static; width: 100%; box-shadow: none; }
+  .workspace-sidebar .app-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-sidebar .app-nav-link { justify-content: center; min-height: 44px; font-size: .85rem; }
+  .kanban-column { min-height: 180px; }
+  .workspace-filter-bar label { flex: 1 1 100%; }
+  .workspace-calendar .workspace-filter-bar label:first-child, .workspace-calendar .workspace-filter-bar label:nth-child(2) { flex: 1 1 100%; }
+}
