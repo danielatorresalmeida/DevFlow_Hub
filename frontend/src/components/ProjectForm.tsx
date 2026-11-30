@@ -1,3 +1,4 @@
+import { translate, useLanguage } from '../i18n/language'
 import { useState } from 'react'
 import { ApiClientError } from '../api/apiClient'
 import {
@@ -43,13 +44,13 @@ const projectStatuses: ProjectStatus[] = [
 ]
 
 function formatLabel(value: string): string {
-  return value
+  return translate(value
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function createInitialValues(
@@ -79,7 +80,7 @@ function getErrorMessage(error: unknown): string {
 
   return error instanceof Error
     ? error.message
-    : 'The project could not be saved.'
+    : translate("The project could not be saved.")
 }
 
 export function ProjectForm({
@@ -90,6 +91,7 @@ export function ProjectForm({
   onSaved,
   onCancel,
 }: ProjectFormProps) {
+  useLanguage()
   const [values, setValues] = useState(
     () => createInitialValues(session, initialProject),
   )
@@ -196,10 +198,10 @@ export function ProjectForm({
       <div className="task-form-heading">
         <div>
           <p className="eyebrow">
-            {isEdit ? 'Project settings' : 'New project'}
+            {isEdit ? translate("Project settings") : translate("New project")}
           </p>
           <h2>
-            {isEdit ? 'Edit project' : 'Create project'}
+            {isEdit ? translate("Edit project") : translate("Create project")}
           </h2>
         </div>
 
@@ -209,13 +211,13 @@ export function ProjectForm({
           onClick={onCancel}
           disabled={isSubmitting}
         >
-          Cancel
+          {translate("Cancel")}
         </button>
       </div>
 
       <div className="task-form-grid">
         <label className="task-form-field task-form-field--wide">
-          <span>Name</span>
+          <span>{translate("Name")}</span>
           <input
             value={values.name}
             onChange={(event) => {
@@ -227,7 +229,7 @@ export function ProjectForm({
         </label>
 
         <label className="task-form-field task-form-field--wide">
-          <span>Description</span>
+          <span>{translate("Description")}</span>
           <textarea
             value={values.description}
             onChange={(event) => {
@@ -240,7 +242,7 @@ export function ProjectForm({
         </label>
 
         <label className="task-form-field">
-          <span>Status</span>
+          <span>{translate("Status")}</span>
           <select
             value={values.status}
             onChange={(event) => {
@@ -261,7 +263,7 @@ export function ProjectForm({
 
         {isEdit && (
           <label className="task-form-field">
-            <span>Manager</span>
+            <span>{translate("Manager")}</span>
             <select
               value={values.managerId}
               onChange={(event) => {
@@ -282,7 +284,7 @@ export function ProjectForm({
         )}
 
         <label className="task-form-field">
-          <span>Start date</span>
+          <span>{translate("Start date")}</span>
           <input
             type="date"
             value={values.startDate}
@@ -294,7 +296,7 @@ export function ProjectForm({
         </label>
 
         <label className="task-form-field">
-          <span>End date</span>
+          <span>{translate("End date")}</span>
           <input
             type="date"
             value={values.endDate}
@@ -308,7 +310,7 @@ export function ProjectForm({
 
       {!isEdit && (
         <p className="task-form-hint">
-          You will become the project owner and initial manager.
+          {translate("You will become the project owner and initial manager.")}
         </p>
       )}
 
@@ -317,7 +319,7 @@ export function ProjectForm({
           className="task-action-message task-action-message--error"
           role="alert"
         >
-          {errorMessage}
+          {translate(errorMessage ?? '')}
         </p>
       )}
 
@@ -328,10 +330,10 @@ export function ProjectForm({
           disabled={isSubmitting}
         >
           {isSubmitting
-            ? 'Saving...'
+            ? translate("Saving...")
             : isEdit
-              ? 'Save project'
-              : 'Create project'}
+              ? translate("Save project")
+              : translate("Create project")}
         </button>
       </div>
     </form>
