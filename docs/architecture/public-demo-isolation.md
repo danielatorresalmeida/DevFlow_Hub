@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: proposed design; no public endpoint, provisioning, reset or deployment implemented.
+Status: proposed isolation design with guarded fixture and database-level test implemented; no public endpoint, runtime provisioning, reset or deployment implemented.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -40,7 +40,7 @@ Why not merely create one collaborator per visitor? Global directory/program que
 
 ## Public fixture specification
 
-Create a separate guarded fixture for a fictional small software team (no real identities), initially with three projects (product release, API reliability, design system), multiple task statuses/priorities, dates relative to reset time, overdue and unscheduled examples, tracked time and project/task documents. Include a non-admin visitor as project owner/manager where appropriate, fictional colleagues and one restricted project for demonstrating permissions. Other fixture accounts must have unguessable non-public credentials or be unable to authenticate; no ADMIN fixture. Validate exact baseline counts, referential integrity and idempotent reset in disposable local test databases. Actual seed data will be implemented in a later commit.
+Create a separate guarded fixture for a fictional small software team (no real identities), initially with three projects (product release, API reliability, design system), multiple task statuses/priorities, dates relative to reset time, overdue and unscheduled examples, tracked time and project/task documents. Include a non-admin visitor as project owner/manager where appropriate, fictional colleagues and one restricted project for demonstrating permissions. Other fixture accounts must have unguessable non-public credentials or be unable to authenticate; no ADMIN fixture. Validate exact baseline counts, referential integrity and idempotent reset in disposable local test databases. The separate `database/public_demo_seed.sql` now implements the fixture for two explicitly allowlisted fresh slot databases. It refuses a populated slot rather than attempting an implicit reset. All six accounts are non-admin, with randomly generated passwords hashed and discarded. There are three accessible projects and one restricted project. The 17 tasks include a personal task, overdue and unscheduled examples; there are 14 memberships, eight documents and one internal programme. Attachments are intentionally absent. The GitHub Actions PostgreSQL job runs `scripts/test-public-demo-fixtures.sh` against two newly created databases, checks wrong-target and repeat refusal, baseline counts, least-privilege slot grants and independent canary writes. This is a database-level proof only; API lease routing, reset and public access are not implemented. CI results must be confirmed before treating these checks as passed.
 
 ## Acceptance tests before any public deployment
 
