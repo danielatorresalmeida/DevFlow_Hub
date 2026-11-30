@@ -141,7 +141,7 @@ try:
         expect(vp.get_by_role("link", name="Review resource permissions", exact=True)).to_be_visible()
         expect(vp.get_by_label("Move Review resource permissions")).to_have_count(0)
         vp.goto(task_url)
-        expect(vp.get_by_role("heading", name="Review resource permissions")).to_be_visible()
+        expect(vp.get_by_role("heading", name="Review resource permissions", level=1, exact=True)).to_be_visible()
         expect(vp.get_by_role("button", name="Edit task")).to_have_count(0)
         capture(vp, "viewer-task-readonly")
         outsider = browser.new_context(locale="en-GB", color_scheme="light")
