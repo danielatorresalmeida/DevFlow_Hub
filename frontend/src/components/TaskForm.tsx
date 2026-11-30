@@ -28,6 +28,9 @@ interface TaskFormProps {
   projects: Project[]
   initialTask?: Task
   defaultDate?: string
+  defaultDueDate?: string
+  defaultStatus?: TaskStatus
+  defaultProjectId?: number
   onSaved: (task: Task) => void
   onCancel: () => void
 }
@@ -70,6 +73,9 @@ function createInitialValues(
   session: AuthSession,
   initialTask?: Task,
   defaultDate?: string,
+  defaultDueDate?: string,
+  defaultStatus?: TaskStatus,
+  defaultProjectId?: number,
 ): TaskFormValues {
   if (initialTask) {
     return {
@@ -88,12 +94,12 @@ function createInitialValues(
 
   return {
     plannedStartDate: defaultDate ?? '',
-    dueDate: defaultDate ?? '',
+    dueDate: defaultDueDate ?? defaultDate ?? '',
     title: '',
     description: '',
-    status: 'PENDING',
+    status: defaultStatus ?? 'PENDING',
     priority: 'MEDIUM',
-    projectId: '',
+    projectId: defaultProjectId?.toString() ?? '',
     assigneeId: session.collaborator.id.toString(),
   }
 }
@@ -112,12 +118,15 @@ export function TaskForm({
   projects,
   initialTask,
   defaultDate,
+  defaultDueDate,
+  defaultStatus,
+  defaultProjectId,
   onSaved,
   onCancel,
 }: TaskFormProps) {
   useLanguage()
   const [values, setValues] = useState(
-    () => createInitialValues(session, initialTask, defaultDate),
+    () => createInitialValues(session, initialTask, defaultDate, defaultDueDate, defaultStatus, defaultProjectId),
   )
   const [projectMembers, setProjectMembers] =
     useState<ProjectMember[]>([])
