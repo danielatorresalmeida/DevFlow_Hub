@@ -32,21 +32,21 @@ class DemoPostgresRoutingTest {
         var sourceB = source("b");
         var routing = new DemoSlotTransactions(registry, sourceA, sourceB);
 
-        assertThat(routing.execute(a, DemoPostgresRoutingTest::canary)).isEqualTo("slot-a-only");
-        assertThat(routing.execute(b, DemoPostgresRoutingTest::canary)).isEqualTo("slot-b-only");
+        assertThat(routing.<String>execute(a, DemoPostgresRoutingTest::canary)).isEqualTo("slot-a-only");
+        assertThat(routing.<String>execute(b, DemoPostgresRoutingTest::canary)).isEqualTo("slot-b-only");
 
         routing.execute(a, connection -> {
             changeCanary(connection, "routed-a-only");
             return null;
         });
-        assertThat(routing.execute(a, DemoPostgresRoutingTest::canary)).isEqualTo("routed-a-only");
-        assertThat(routing.execute(b, DemoPostgresRoutingTest::canary)).isEqualTo("slot-b-only");
+        assertThat(routing.<String>execute(a, DemoPostgresRoutingTest::canary)).isEqualTo("routed-a-only");
+        assertThat(routing.<String>execute(b, DemoPostgresRoutingTest::canary)).isEqualTo("slot-b-only");
 
         assertThatThrownBy(() -> routing.execute(b, connection -> {
             changeCanary(connection, "must-rollback");
             throw new SQLException("intentional rollback");
         })).isInstanceOf(SQLException.class).hasMessage("intentional rollback");
-        assertThat(routing.execute(b, DemoPostgresRoutingTest::canary)).isEqualTo("slot-b-only");
+        assertThat(routing.<String>execute(b, DemoPostgresRoutingTest::canary)).isEqualTo("slot-b-only");
 
         var wrong = new DemoSlotTransactions(registry, sourceB, sourceA);
         assertThatThrownBy(() -> wrong.execute(a, connection -> {
@@ -57,7 +57,7 @@ class DemoPostgresRoutingTest {
         assertThatThrownBy(() -> routing.execute(a, DemoPostgresRoutingTest::canary))
                 .isInstanceOf(SQLException.class).hasMessage("Demo lease unavailable");
         assertThat(registry.beginReset(A)).isPresent();
-        assertThat(routing.execute(b, DemoPostgresRoutingTest::canary)).isEqualTo("slot-b-only");
+        assertThat(routing.<String>execute(b, DemoPostgresRoutingTest::canary)).isEqualTo("slot-b-only");
     }
 
     private static DataSource source(String suffix) {
@@ -69,8 +69,7 @@ class DemoPostgresRoutingTest {
     }
 
     private static String canary(Connection connection) throws SQLException {
-        try (var statement = connection.prepareStatement("SELECT description FROM tasks WHERE title = ?");
-             ) {
+        try (var statement = connection.prepareStatement("SELECT description FROM tasks WHERE title = ?")) {
             statement.setString(1, "Review release checklist");
             try (var rows = statement.executeQuery()) {
                 if (!rows.next()) throw new SQLException("Missing fixture task");
