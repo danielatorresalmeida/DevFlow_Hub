@@ -7,13 +7,14 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Objects;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Internal synchronous Spring routing prototype. No default target and no Spring
- * bean registration. Only trusted, verified leases may enter the scope.
- * The caller must complete all transactions and release every resource before
- * leaving the scope; asynchronous work and escaped JDBC/JPA resources are unsupported.
+ * Synchronous demo routing. Each physical, unpooled connection holds a shared
+ * reset fence until close. A scope tracks its connections and rejects leaked
+ * resources. Do not substitute pooled data sources without adapting this contract.
  */
 final class DemoRoutingDataSource extends AbstractDataSource {
     static final class LeaseUnavailable extends IllegalStateException {
@@ -28,7 +29,7 @@ final class DemoRoutingDataSource extends AbstractDataSource {
     private final DataSource slotA;
     private final DataSource slotB;
     private final Runnable ownershipCheck;
-    private final ThreadLocal<DemoLeaseRegistry.Slot> context = new ThreadLocal<>();
+    private final ThreadLocal<Scope> context = new ThreadLocal<>();
 
     DemoRoutingDataSource(DemoLeaseRegistry registry, DataSource slotA, DataSource slotB) {
         this(registry, slotA, slotB, () -> {});
@@ -50,8 +51,8 @@ final class DemoRoutingDataSource extends AbstractDataSource {
             throw new IllegalStateException("Demo scope must start before any transaction");
         }
         ownershipCheck.run();
-        try (var permit = registry.acquireForScope(lease)) {
-            context.set(permit.slot());
+        try (var scope = new Scope(lease, registry.acquireForScope(lease))) {
+            context.set(scope);
             try {
                 return work.get();
             } finally {
@@ -62,15 +63,26 @@ final class DemoRoutingDataSource extends AbstractDataSource {
 
     @Override
     public Connection getConnection() throws SQLException {
-        var slot = context.get();
-        if (slot == null) throw new SQLException("Demo routing context is required");
+        var scope = context.get();
+        if (scope == null) throw new SQLException("Demo routing context is required");
+        ownershipCheck.run();
+        var slot = scope.permit.slot();
         DataSource source = switch (slot) {
             case A -> slotA;
             case B -> slotB;
         };
         Connection connection = source.getConnection();
+        scope.connections.add(connection);
         try {
             DemoSlotTransactions.verifyIdentity(connection, slot);
+            try (var statement = connection.createStatement();
+                 var rows = statement.executeQuery("SELECT pg_try_advisory_lock_shared(483917605)")) {
+                if (!rows.next() || !rows.getBoolean(1)) {
+                    throw new SQLException("Demo slot reset fence is unavailable");
+                }
+            }
+            // Recheck after obtaining the fence, before exposing the connection.
+            ownershipCheck.run();
             return connection;
         } catch (SQLException | RuntimeException | Error failure) {
             try {
@@ -80,6 +92,49 @@ final class DemoRoutingDataSource extends AbstractDataSource {
             }
             throw failure;
         }
+    }
+
+    private final class Scope implements AutoCloseable {
+        private final DemoLeaseRegistry.Lease lease;
+        private final DemoLeaseRegistry.Permit permit;
+        private final List<Connection> connections = new ArrayList<>();
+
+        private Scope(DemoLeaseRegistry.Lease lease, DemoLeaseRegistry.Permit permit) {
+            this.lease = lease;
+            this.permit = permit;
+        }
+
+        @Override
+        public void close() {
+            boolean escaped = false;
+            boolean uncertain = TransactionSynchronizationManager.isActualTransactionActive()
+                    || TransactionSynchronizationManager.isSynchronizationActive()
+                    || !TransactionSynchronizationManager.getResourceMap().isEmpty();
+            for (Connection connection : connections) {
+                try {
+                    if (connection.isClosed()) continue;
+                    escaped = true;
+                    // Closing a physical PostgreSQL session rolls back unfinished
+                    // work and releases its session-scoped shared advisory lock.
+                    connection.close();
+                    if (!connection.isClosed()) uncertain = true;
+                } catch (SQLException | RuntimeException failure) {
+                    uncertain = true;
+                    try { connection.close(); } catch (SQLException | RuntimeException ignored) {
+                        // Retain the permit below; recovery requires operator action.
+                    }
+                }
+            }
+            if (escaped || uncertain) registry.revoke(lease);
+            if (!uncertain) permit.close();
+            // An uncertain close retains its in-flight permit until process
+            // restart. Do not allow this slot to reset based on an assumption.
+            if (escaped || uncertain) throw new ResourceFailure();
+        }
+    }
+
+    static final class ResourceFailure extends IllegalStateException {
+        ResourceFailure() { super("Demo database resource cleanup could not be verified"); }
     }
 
     @Override
