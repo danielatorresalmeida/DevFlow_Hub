@@ -333,7 +333,7 @@ export function TasksPage() {
       const updated = await changeTaskStatus(task.id, status, session)
       setTasks((current) => current.map((item) => item.id === updated.id
         ? createTaskListItem(updated, projectNames, collaboratorNames) : item))
-      setOperationMessage(`Task #${updated.id} moved to ${formatLabel(updated.status)}.`)
+      setOperationMessage(translate('Task #{id} moved to {status}.', { id: updated.id, status: formatLabel(updated.status) }))
     } catch (error) {
       setMoveError(error instanceof Error ? error.message : translate("The task could not be moved."))
       if (error instanceof ApiClientError && (error.status === 403 || error.status === 404)) {
@@ -360,7 +360,7 @@ export function TasksPage() {
     setTasks((current) => [item, ...current])
     setIsCreateOpen(false)
     setOperationMessage(
-      `Task #${task.id} was created.`,
+      translate('Task #{id} was created.', { id: task.id }),
     )
     setCurrentTime(Date.now())
   }
@@ -384,8 +384,7 @@ export function TasksPage() {
                   {translate("Task management")}
                 </p>
                 <p>
-                  Create personal tasks or assign work
-                  inside projects you can contribute to.
+                  {translate("Create personal tasks or assign work inside projects you can contribute to.")}
                 </p>
               </div>
 
@@ -458,8 +457,7 @@ export function TasksPage() {
               <section className="dashboard-state">
                 <h2>{translate("No tasks found")}</h2>
                 <p>
-                  Create the first task using the form
-                  above.
+                  {translate("Create the first task using the form above.")}
                 </p>
               </section>
             )}
@@ -571,7 +569,7 @@ export function TasksPage() {
                       <header className="task-card-header">
                         <div>
                           <span className="task-reference">
-                            Task #{task.id}
+                            {translate("Task #")}{task.id}
                           </span>
 
                           <h2>{task.title}</h2>
