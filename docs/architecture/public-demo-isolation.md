@@ -144,6 +144,16 @@ The Chromium job now runs `scripts/test-public-demo-fixtures.sh --browser` after
 
 The new workflow is pending. Hosted ingress, database quotas, failure fencing and deployment review remain required. No local user databases, DNS, main branch or portfolio have been changed.
 
+## Database resource guard increment
+
+This increment is on a separate stacked branch based on `b8dbc29`, so it does not cancel the parent PR 62 browser validation (run 271). The results of that run and this increment must both be reviewed before integration.
+
+`database/public_demo_resource_guards.sql` installs only on the two provisioned disposable demo databases, using their protected identity marker. It creates private transactional counters for projects (25), tasks (100), documents (60) and memberships (150), and byte constraints on project/task descriptions (8192 each) and document content (16384). Atomic counter updates serialize concurrent changes to the same budget row; rollback restores counters, deletes release capacity, and TRUNCATE resets counters before fixture restoration. The trigger function uses a fixed search path and is not callable by public roles. The normal application schema is unchanged. The reset process must preserve this private schema and the new triggers.
+
+The disposable CI role provisioning adds connection limits (8 per app role and 2 per reset role), role/database statement and lock timeouts, idle-in-transaction timeouts and a 16 MiB per-process temporary-file limit. These are CI role defaults, not a hard aggregate disk quota or a substitute for hosted ingress limits. The new Python test checks unprivileged byte-limit rejection, control table denial, timeout settings, transactional rollback, concurrent inserts competing for one remaining task, independent slots and counter consistency; it runs before and after the runtime reset tests.
+
+These thresholds are initial validation choices, not measured capacity. There is no hosted provisioning or migration yet; startup enforcement of required guard versions, physical disk/WAL capacity, ownership-loss fencing, connection resource lifetimes, database-wide permissions, and public ingress budgets still require review. Current tests pending. No changes to user databases, main or hosting.
+
 ## Acceptance tests before any public deployment
 
 1. Normal application regression: existing backend, frontend, PostgreSQL and browser jobs pass unchanged; public allocation is unavailable by default.
