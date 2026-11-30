@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../auth/AuthContext'
@@ -10,6 +10,7 @@ import { changeTaskStatus, getTasks } from '../api/tasksApi'
 import type { ProjectMembershipRole } from '../types/projectMembership'
 import type { Task } from '../types/task'
 import { TasksPage } from './TasksPage'
+import { setLanguage } from '../i18n/language'
 
 vi.mock('../api/projectsApi', () => ({ getProjects: vi.fn() }))
 vi.mock('../api/collaboratorsApi', () => ({ getCollaborators: vi.fn() }))
@@ -53,6 +54,21 @@ describe('Task board', () => {
     expect(changeTaskStatus).toHaveBeenCalledWith(8, 'REVIEW', expect.anything())
     fireEvent.click(screen.getByRole('button', { name: 'List' }))
     expect(screen.getByRole('heading', { name: task.title })).toBeInTheDocument()
+  })
+
+  it('retranslates an existing move confirmation without changing the task title', async () => {
+    renderBoard('OWNER')
+    fireEvent.change(await screen.findByLabelText('Move Review permissions'), { target: { value: 'REVIEW' } })
+    expect(await screen.findByText('Task #8 moved to Review.')).toBeInTheDocument()
+    try {
+      act(() => setLanguage('pt-PT'))
+      expect(screen.getByText('Tarefa n.º 8 movida para o estado «Em revisão».')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: task.title })).toBeInTheDocument()
+      act(() => setLanguage('en-GB'))
+      expect(screen.getByText('Task #8 moved to Review.')).toBeInTheDocument()
+    } finally {
+      act(() => setLanguage('en-GB'))
+    }
   })
 
   it('does not expose move controls for viewers', async () => {
