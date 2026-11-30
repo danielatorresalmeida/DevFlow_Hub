@@ -2315,3 +2315,18 @@ h1 {
 .public-appearance { display: flex; justify-content: flex-end; margin-bottom: 20px; }
 :root[data-theme="dark"] input, :root[data-theme="dark"] textarea, :root[data-theme="dark"] select { color-scheme: dark; }
 @media (max-width: 680px) { .theme-selector > span { display: none; } }
+
+/* Keep narrow layouts inside the viewport; only the calendar itself scrolls horizontally. */
+.card--wide:has(.workspace-header), .workspace-header, .workspace-topbar,
+.workspace-calendar .calendar-content, .calendar-scroll, .calendar-agenda {
+  min-width: 0;
+  max-width: 100%;
+}
+.workspace-topbar .app-header-account { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.workspace-topbar .app-nav-link { min-width: 0; overflow-wrap: anywhere; }
+.workspace-metrics .metric-card { min-width: 0; overflow-wrap: anywhere; }
+.public-appearance { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 520px) {
+  .workspace-topbar .app-header-account { width: 100%; }
+  .workspace-topbar .workspace-account-popover { width: min(230px, 65vw); left: auto; right: 0; }
+}
