@@ -52,13 +52,19 @@ class DemoRuntimeConfiguration {
         return new DemoLeaseRegistry(Clock.systemUTC(), Duration.ofMinutes(15), 2);
     }
 
+    @Bean(destroyMethod = "close")
+    DemoExclusiveOwnership demoExclusiveOwnership(Targets targets) throws java.sql.SQLException {
+        return new DemoExclusiveOwnership(targets.appA(), targets.appB());
+    }
+
     @Bean
-    DemoRoutingDataSource dataSource(DemoLeaseRegistry registry, Targets targets) throws java.sql.SQLException {
+    DemoRoutingDataSource dataSource(DemoLeaseRegistry registry, Targets targets,
+                                     DemoExclusiveOwnership ownership) throws java.sql.SQLException {
         try (var a = targets.appA().getConnection(); var b = targets.appB().getConnection()) {
             DemoSlotTransactions.verifyIdentity(a, DemoLeaseRegistry.Slot.A);
             DemoSlotTransactions.verifyIdentity(b, DemoLeaseRegistry.Slot.B);
         }
-        return new DemoRoutingDataSource(registry, targets.appA(), targets.appB());
+        return new DemoRoutingDataSource(registry, targets.appA(), targets.appB(), ownership::assertHeld);
     }
 
     @Bean
@@ -67,8 +73,9 @@ class DemoRuntimeConfiguration {
     }
 
     @Bean
-    DemoMaintenance demoMaintenance(DemoLeaseRegistry registry, DemoSlotReset reset) {
-        return new DemoMaintenance(registry, reset);
+    DemoMaintenance demoMaintenance(DemoLeaseRegistry registry, DemoSlotReset reset,
+                                    DemoExclusiveOwnership ownership) {
+        return new DemoMaintenance(registry, reset, ownership::assertHeld);
     }
 
     @Bean
