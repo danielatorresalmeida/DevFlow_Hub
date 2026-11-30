@@ -72,6 +72,96 @@ class DemoRuntimeProfileTest {
         }
     }
 
+    @Test
+    void localHttpSessionsUseExistingControllersWithoutCrossSlotWrites() throws Exception {
+        var properties = configuration();
+        properties.put("app.demo.http.enabled", "true");
+        try (ConfigurableApplicationContext context = new SpringApplicationBuilder(BackendApplication.class)
+                .profiles("demo-validation")
+                .initializers(application -> application.getEnvironment().getPropertySources()
+                        .addFirst(new MapPropertySource("disposable-demo-http-test", properties)))
+                .run()) {
+            var registry = context.getBean(DemoLeaseRegistry.class);
+            var targets = context.getBean(DemoRuntimeConfiguration.Targets.class);
+            assertThatThrownBy(() -> {
+                try (var ignored = new DemoExclusiveOwnership(targets.appA(), targets.appB())) {
+                    throw new AssertionError("Second runtime unexpectedly acquired ownership");
+                }
+            }).isInstanceOf(java.sql.SQLException.class).hasMessage("Demo slot already has a runtime owner");
+
+            awaitReady(registry, DemoLeaseRegistry.Slot.A);
+            awaitReady(registry, DemoLeaseRegistry.Slot.B);
+            int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+            assertThat(request(port, "GET", "/api/projects", null, null, false).statusCode()).isEqualTo(401);
+            assertThat(request(port, "POST", "/api/demo/session", null, null, false).statusCode()).isEqualTo(403);
+            var first = request(port, "POST", "/api/demo/session", null, null, true);
+            var second = request(port, "POST", "/api/demo/session", null, null, true);
+            assertThat(first.statusCode()).isEqualTo(200);
+            assertThat(second.statusCode()).isEqualTo(200);
+            String a = token(first.body());
+            String b = token(second.body());
+            assertThat(a).isNotEqualTo(b);
+            assertThat(request(port, "POST", "/api/demo/session", null, null, true).statusCode()).isEqualTo(429);
+
+            var projects = request(port, "GET", "/api/projects", a, null, false);
+            assertThat(projects.statusCode()).isEqualTo(200);
+            assertThat(projects.body()).contains("Product Release", "API Reliability", "Design System")
+                    .doesNotContain("Platform Sandbox");
+            assertThat(request(port, "GET", "/api/tasks", a, null, false).body())
+                    .contains("Review release checklist").doesNotContain("Restricted platform review");
+            for (String path : new String[]{"/api/dashboard", "/api/collaborators", "/api/internal-programs"}) {
+                assertThat(request(port, "GET", path, a, null, false).statusCode()).isEqualTo(200);
+            }
+
+            var sessions = context.getBean(DemoSessionAccess.class);
+            var jdbc = context.getBean(JdbcTemplate.class);
+            Long taskA = sessions.inSession(a, visitor -> jdbc.queryForObject(
+                    "SELECT id FROM tasks WHERE title='Review release checklist'", Long.class));
+            Long taskB = sessions.inSession(b, visitor -> jdbc.queryForObject(
+                    "SELECT id FROM tasks WHERE title='Review release checklist'", Long.class));
+            Long hidden = sessions.inSession(a, visitor -> jdbc.queryForObject(
+                    "SELECT id FROM projects WHERE name='Platform Sandbox'", Long.class));
+            Long doc = sessions.inSession(a, visitor -> jdbc.queryForObject(
+                    "SELECT id FROM documents WHERE title='Release brief'", Long.class));
+            Long project = sessions.inSession(a, visitor -> jdbc.queryForObject(
+                    "SELECT id FROM projects WHERE name='Product Release'", Long.class));
+            assertThat(request(port, "GET", "/api/projects/" + hidden, a, null, false).statusCode()).isEqualTo(404);
+            assertThat(request(port, "GET", "/api/documents/" + doc, a, null, false).statusCode()).isEqualTo(200);
+            assertThat(request(port, "GET", "/api/projects/" + project + "/members", a, null, false).statusCode()).isEqualTo(200);
+            assertThat(request(port, "PATCH", "/api/tasks/" + taskA + "/status", a,
+                    "{\"status\":\"COMPLETED\"}", false).statusCode()).isEqualTo(200);
+            assertThat(request(port, "GET", "/api/tasks/" + taskA, a, null, false).body()).contains("COMPLETED");
+            assertThat(request(port, "GET", "/api/tasks/" + taskB, b, null, false).body()).contains("REVIEW");
+            assertThat(request(port, "POST", "/api/auth/login", a, "{}", false).statusCode()).isEqualTo(403);
+            assertThat(request(port, "PUT", "/api/auth/change-password", a, "{}", false).statusCode()).isEqualTo(403);
+            assertThat(request(port, "POST", "/api/collaborators", a, "{}", false).statusCode()).isEqualTo(403);
+            assertThat(request(port, "POST", "/api/documents/" + doc + "/attachments", a, null, false).statusCode()).isEqualTo(403);
+            assertThat(request(port, "GET", "/api/attachments/1/content", a, null, false).statusCode()).isEqualTo(403);
+            assertThat(request(port, "GET", "/api/projects", "invalid-token", null, false).statusCode()).isEqualTo(401);
+            assertThat(registry.revoke(context.getBean(DemoSessionTokens.class).decode(a).lease())).isTrue();
+            assertThat(request(port, "GET", "/api/projects", a, null, false).statusCode()).isEqualTo(401);
+            assertThat(request(port, "GET", "/api/projects", b, null, false).statusCode()).isEqualTo(200);
+        }
+    }
+
+    private static HttpResponse<String> request(int port, String method, String path, String token,
+                                                String body, boolean confirmation) throws Exception {
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .timeout(Duration.ofSeconds(10));
+        if (token != null) builder.header("Authorization", "Bearer " + token);
+        if (confirmation) builder.header("X-DevFlow-Demo", "1");
+        if (body != null) builder.header("Content-Type", "application/json");
+        builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(body));
+        return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String token(String json) {
+        var match = java.util.regex.Pattern.compile("\"accessToken\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+        if (!match.find()) throw new AssertionError("Missing session token");
+        return match.group(1);
+    }
+
     private static void awaitReady(DemoLeaseRegistry registry, DemoLeaseRegistry.Slot slot) throws InterruptedException {
         Instant limit = Instant.now().plusSeconds(30);
         while (Instant.now().isBefore(limit)) {
