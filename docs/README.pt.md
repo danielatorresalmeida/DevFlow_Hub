@@ -10,7 +10,7 @@ Aplicação web para gerir projetos, tarefas, equipas e tempo de trabalho num ú
 - Gestão de projetos, tarefas, membros e permissões.
 - Temporizador pessoal e registo do tempo.
 - Persistência PostgreSQL.
-- Gestão de documentos e consulta autorizada de metadados de anexos pela API na versão em desenvolvimento. A interface documental e o upload/download ainda não estão implementados.
+- Na versão de desenvolvimento do espaço de trabalho (PR #61), os projetos e tarefas incluem uma área de documentos com pesquisa, notas, gestão conforme as permissões e consulta de metadados de anexos. O upload/download ainda não está implementado.
 
 ## Começar
 
@@ -26,7 +26,7 @@ Consultar as instruções de [instalação e execução](../README.md#quick-star
 
 ## Estado
 
-Validação local de 30/11/2026: 292 testes backend (H2), 53 testes frontend, lint e build aprovados. A auditoria npm após a atualização do lockfile não reportou vulnerabilidades conhecidas. A integração dos PRs e a validação PostgreSQL da nova revisão permanecem pendentes.
+Validação local de 30/11/2026: 292 testes backend (H2), 53 testes frontend, lint e build aprovados. A auditoria npm após a atualização do lockfile não reportou vulnerabilidades conhecidas. A validação PostgreSQL da revisão anterior, incluindo as mudanças de estado do Kanban, passou na execução 72 do GitHub Actions. A validação da nova interface documental e a integração dos PRs permanecem pendentes.
 
 A entrega académica está preservada na tag `submission-2026-07-30`. A versão em desenvolvimento não corresponde ainda a uma instalação pública.
 
