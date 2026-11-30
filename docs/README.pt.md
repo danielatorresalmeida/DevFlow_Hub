@@ -16,6 +16,10 @@ Aplicação web para gerir projetos, tarefas, equipas e tempo de trabalho num ú
 
 Consultar as instruções de [instalação e execução](../README.md#quick-start), o [guia PostgreSQL](../database/README.md) e a [configuração do frontend](../frontend/README.md). A demonstração utiliza uma base local isolada e não deve ser publicada com as credenciais de exemplo.
 
+## Planeamento de tarefas
+
+A revisão mais recente do PR #61 inclui datas planeadas opcionais, vistas mensal e semanal, filtros por projeto e responsável, tarefas atrasadas e sem datas, criação de tarefas a partir do dia selecionado e prazos no Kanban. Reaplicar `database/devflow_hub.sql` antes de iniciar esta revisão numa base PostgreSQL existente.
+
 ## Documentação técnica
 
 - [Arquitetura e controlo de acesso](architecture/project-access-control.md)
@@ -26,7 +30,7 @@ Consultar as instruções de [instalação e execução](../README.md#quick-star
 
 ## Estado
 
-Validação local de 30/11/2026: 292 testes backend (H2), 53 testes frontend, lint e build aprovados. A auditoria npm após a atualização do lockfile não reportou vulnerabilidades conhecidas. A validação PostgreSQL da revisão anterior, incluindo as mudanças de estado do Kanban, passou na execução 72 do GitHub Actions. A validação da nova interface documental e a integração dos PRs permanecem pendentes.
+Validação local de 30/11/2026: 292 testes backend (H2), 53 testes frontend, lint e build aprovados. A auditoria npm após a atualização do lockfile não reportou vulnerabilidades conhecidas. A execução 112 do GitHub Actions aprovou backend, frontend e PostgreSQL, incluindo gestão de anexos e respostas simuladas do antivírus. A validação do novo calendário e a integração dos PRs permanecem pendentes.
 
 A entrega académica está preservada na tag `submission-2026-07-30`. A versão em desenvolvimento não corresponde ainda a uma instalação pública.
 
