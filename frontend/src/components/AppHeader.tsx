@@ -1,4 +1,5 @@
 import { translate, useLanguage } from '../i18n/language'
+import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { LanguageSelector } from './LanguageSelector'
 import { ThemeSelector } from './ThemeSelector'
@@ -20,6 +21,14 @@ export function AppHeader({ title, description }: AppHeaderProps) {
   useLanguage()
   const { session, signOut } = useAuth()
   const navigate = useNavigate()
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('devflow.sidebar.collapsed') === 'true' } catch { return false }
+  })
+  function toggleSidebar() {
+    const next = !collapsed
+    setCollapsed(next)
+    try { localStorage.setItem('devflow.sidebar.collapsed', String(next)) } catch { /* session only */ }
+  }
 
   if (!session) return null
 
@@ -29,21 +38,24 @@ export function AppHeader({ title, description }: AppHeaderProps) {
 
   return (
     <header className="app-header workspace-header">
-      <div className="workspace-topbar workspace-sidebar">
+      <div className={`workspace-topbar workspace-sidebar${collapsed ? " workspace-sidebar--collapsed" : ""}`}>
         <NavLink to="/dashboard" end className="workspace-brand" aria-label={translate("DevFlow Hub home")}>
           <span className="workspace-brand-mark" aria-hidden="true">D</span>
-          <span>DevFlow<span className="workspace-brand-muted"> Hub</span></span>
+          <span className="workspace-brand-name">DevFlow<span className="workspace-brand-muted"> Hub</span></span>
         </NavLink>
+        <button type="button" className="sidebar-toggle secondary-button" aria-expanded={!collapsed} aria-label={translate(collapsed ? "Expand sidebar" : "Collapse sidebar")} title={translate(collapsed ? "Expand sidebar" : "Collapse sidebar")} onClick={toggleSidebar}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16 M15 9l-3 3 3 3"/></svg><span>{translate(collapsed ? "Expand sidebar" : "Collapse sidebar")}</span>
+        </button>
         <p className="sidebar-section-label">{translate("Workspace")}</p>
         <nav className="app-nav" aria-label={translate("Main navigation")}>
           {destinations.map(({ to, label, icon }) => (
-            <NavLink key={to} to={to} end={to === '/dashboard'}
+            <NavLink key={to} to={to} end={to === '/dashboard'} aria-label={translate(label)} title={translate(label)}
               className={({ isActive }) => isActive ? 'app-nav-link app-nav-link--active' : 'app-nav-link'}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d={icon} />
               </svg>
-              {translate(label)}
+              <span className="sidebar-nav-label">{translate(label)}</span>
             </NavLink>
           ))}
         </nav>
