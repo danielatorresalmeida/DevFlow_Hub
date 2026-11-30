@@ -22,8 +22,9 @@ class DemoClosedSecurityConfiguration {
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                ;
+                .logout(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         if (env.getProperty("app.demo.http.enabled", Boolean.class, false)) {
             http.addFilterBefore(new DemoLocalHttpFilter(sessions), AnonymousAuthenticationFilter.class)
                     .authorizeHttpRequests(authorize -> authorize
