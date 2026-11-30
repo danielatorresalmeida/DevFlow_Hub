@@ -690,6 +690,14 @@ export function TaskDetailPage() {
                     </div>
 
                     <div>
+                      <dt>Planned start date</dt>
+                      <dd>{task.plannedStartDate ?? 'Not scheduled'}</dd>
+                    </div>
+                    <div>
+                      <dt>Due date</dt>
+                      <dd>{task.dueDate ?? 'Not scheduled'}</dd>
+                    </div>
+                    <div>
                       <dt>Tracked time</dt>
                       <dd>
                         {formatDuration(
