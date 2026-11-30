@@ -112,11 +112,13 @@ try:
         # Wait for the maintenance scheduler, using actual UI allocation.
         c.get_by_label("Idioma").select_option("en-GB")
         for _ in range(10):
-            c.get_by_role("button", name="Start demo", exact=True).click()
-            c.wait_for_function("""() => location.pathname === '/dashboard' ||
-              !!document.querySelector('[role=alert]')""")
-            if c.url.endswith("/dashboard"):
+            with c.expect_response(lambda response: response.url.endswith("/api/demo/session")
+                                   and response.request.method == "POST") as allocation:
+                c.get_by_role("button", name="Start demo", exact=True).click()
+            if allocation.value.status == 200:
                 break
+            assert allocation.value.status == 429
+            expect(c.get_by_role("alert")).to_be_visible()
             c.wait_for_timeout(1000)
         expect(c).to_have_url(BASE + "/dashboard", timeout=10000)
         nav(c, "Tasks")
