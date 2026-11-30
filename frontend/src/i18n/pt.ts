@@ -1,4 +1,5 @@
 export const portuguese: Record<string, string> = {
+  "Demo session is busy. Please try again.": "A sessão de demonstração está ocupada. Tente novamente.",
   "Explore the live demo": "Experimentar a demonstração",
   "Explore a fictional workspace for 15 minutes. No account is required.": "Explore um espaço de trabalho fictício durante 15 minutos. Não é necessário criar uma conta.",
   "Changes are private to your session and will be reset when it ends. Please do not enter personal information.": "As alterações são exclusivas da sua sessão e serão repostas quando esta terminar. Não introduza informações pessoais.",
