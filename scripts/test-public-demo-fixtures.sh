@@ -112,6 +112,6 @@ echo "Public demo seed, refusal, fixture integrity, database grants and independ
   export DEVFLOW_TEST_PUBLIC_DEMO=true
   export DEVFLOW_TEST_SLOT_A_PASSWORD="$(cat "$tmp/a")"
   export DEVFLOW_TEST_SLOT_B_PASSWORD="$(cat "$tmp/b")"
-  bash ./mvnw --batch-mode -Dtest=DemoPostgresRoutingTest,DemoSpringRoutingTest test
+  bash ./mvnw --batch-mode -Dtest=DemoPostgresRoutingTest,DemoSpringRoutingTest,DemoSessionAccessTest test
 )
 
