@@ -159,6 +159,20 @@ try:
                 else:
                     expect(page.get_by_label(ready, exact=True)).to_be_visible()
                 capture(page, f"pt-dark-{size}-{name}")
+        # Verify Portuguese grammar in real project and standalone task views.
+        page.goto(project_url)
+        expect(page.get_by_text("4 membros", exact=True)).to_be_visible()
+        expect(page.get_by_text("Guarde notas, decisões e material de referência neste projeto.", exact=True)).to_be_visible()
+        navigate(page, "Tarefas")
+        page.get_by_role("button", name="Criar tarefa", exact=True).click()
+        drawer = page.get_by_role("dialog", name="Criar tarefa")
+        drawer.get_by_label("Título", exact=True).fill("QA personal task")
+        drawer.get_by_role("button", name="Criar tarefa", exact=True).click()
+        expect(drawer).to_have_count(0)
+        page.get_by_role("link", name="QA personal task", exact=True).click()
+        expect(page.get_by_text("Sem projeto", exact=True)).to_be_visible()
+        expect(page.get_by_text("Guarde notas, decisões e material de referência nesta tarefa.", exact=True)).to_be_visible()
+        capture(page, "pt-dark-personal-task-detail")
         # A separate browser context cannot inherit the owner's session or permissions.
         viewer = browser.new_context(viewport={"width":1280,"height":800}, locale="en-GB", color_scheme="light")
         vp = viewer.new_page()
