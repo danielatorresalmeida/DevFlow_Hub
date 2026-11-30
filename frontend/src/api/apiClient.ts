@@ -65,7 +65,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const headers = new Headers(options.headers)
 
-  if (options.body && !headers.has('Content-Type')) {
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
 
@@ -96,4 +96,15 @@ export async function apiRequest<T>(
   }
 
   return response.json() as Promise<T>
+}
+export async function apiDownload(path: string, session: AuthSession): Promise<Blob> {
+  const response = await fetch(buildUrl(path), {
+    headers: { Authorization: `${session.tokenType} ${session.accessToken}` },
+    cache: 'no-store',
+  })
+  if (!response.ok) {
+    if (response.status === 401) notifyUnauthorizedSession()
+    throw await createApiError(response)
+  }
+  return response.blob()
 }

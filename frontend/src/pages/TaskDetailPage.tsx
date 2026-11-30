@@ -1,3 +1,5 @@
+import { FormDrawer } from '../components/FormDrawer'
+import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import {
   Link,
@@ -7,6 +9,8 @@ import {
 import { ApiClientError } from '../api/apiClient'
 import { getCollaborators } from '../api/collaboratorsApi'
 import { getProjects } from '../api/projectsApi'
+import { getProjectMembers } from '../api/projectMembershipsApi'
+import type { ProjectMembershipRole } from '../types/projectMembership'
 import {
   completeTask,
   deleteTask,
@@ -16,7 +20,9 @@ import {
   startTaskTimer,
 } from '../api/tasksApi'
 import { useAuth } from '../auth/useAuth'
+import { parseDate } from '../utils/calendar'
 import { AppHeader } from '../components/AppHeader'
+import { DocumentsPanel } from '../components/DocumentsPanel'
 import { TaskForm } from '../components/TaskForm'
 import type { Collaborator } from '../types/collaborator'
 import type { Project } from '../types/project'
@@ -28,22 +34,19 @@ type TaskAction =
   | 'resume'
   | 'complete'
 
-const dateTimeFormatter = new Intl.DateTimeFormat(
-  undefined,
-  {
+const dateTimeFormatter = () => new Intl.DateTimeFormat(getLanguage(), {
     dateStyle: 'medium',
     timeStyle: 'short',
-  },
-)
+  })
 
 function formatLabel(value: string): string {
-  return value
+  return translate(value
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function getStatusClassName(status: string): string {
@@ -60,16 +63,16 @@ function getPriorityClassName(priority: string): string {
 
 function formatDateTime(value: string | null): string {
   if (!value) {
-    return 'Not set'
+    return translate("Not set")
   }
 
   const date = new Date(value)
 
   if (Number.isNaN(date.getTime())) {
-    return 'Not set'
+    return translate("Not set")
   }
 
-  return dateTimeFormatter.format(date)
+  return dateTimeFormatter().format(date)
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -121,14 +124,14 @@ function getDisplayedTime(
 
 function getTimerStatus(task: Task): string {
   if (task.timerActive) {
-    return 'Running'
+    return translate("Running")
   }
 
   if (task.status === 'COMPLETED') {
-    return 'Completed'
+    return translate("Completed")
   }
 
-  return 'Not running'
+  return translate("Not running")
 }
 
 function resolveProjectName(
@@ -160,6 +163,7 @@ function resolveAssigneeName(
 }
 
 export function TaskDetailPage() {
+  useLanguage()
   const { session } = useAuth()
   const navigate = useNavigate()
   const { taskId: taskIdParameter } = useParams()
@@ -168,6 +172,7 @@ export function TaskDetailPage() {
   const hasValidTaskId =
     Number.isSafeInteger(taskId) && taskId > 0
 
+  const [projectRole, setProjectRole] = useState<ProjectMembershipRole | null>(null)
   const [task, setTask] = useState<Task | null>(null)
   const [projects, setProjects] = useState<Project[]>([])
   const [collaborators, setCollaborators] = useState<
@@ -209,6 +214,8 @@ export function TaskDetailPage() {
 
     async function loadTaskDetail() {
       setIsLoading(true)
+      setProjectRole(null)
+      setIsEditing(false)
       setIsNotFound(false)
       setErrorMessage(null)
       setActionMessage(null)
@@ -235,7 +242,18 @@ export function TaskDetailPage() {
           ),
         ])
 
+        if (controller.signal.aborted) return
         setTask(taskResponse)
+        if (taskResponse.projectId !== null) {
+          try {
+            const members = await getProjectMembers(taskResponse.projectId, currentSession, controller.signal)
+            if (controller.signal.aborted) return
+            setProjectRole(members.find(member => member.collaboratorId === currentSession.collaborator.id && member.status === 'ACTIVE')?.role ?? null)
+          } catch {
+            if (controller.signal.aborted) return
+            setProjectRole(null)
+          }
+        }
         setProjects(projectResponse)
         setCollaborators(collaboratorResponse)
         setProjectName(
@@ -275,7 +293,7 @@ export function TaskDetailPage() {
         setErrorMessage(
           error instanceof Error
             ? error.message
-            : 'The task detail could not be loaded.',
+            : translate("The task detail could not be loaded."),
         )
       } finally {
         if (!controller.signal.aborted) {
@@ -317,11 +335,19 @@ export function TaskDetailPage() {
     return null
   }
 
+  const ownTask = task?.assigneeId === session.collaborator.id
+  const canManage = Boolean(task && (task.projectId === null ? ownTask : projectRole === 'OWNER' || projectRole === 'MANAGER' || (projectRole === 'CONTRIBUTOR' && ownTask)))
+  const canTrack = Boolean(task && ownTask && (task.projectId === null || (projectRole !== null && projectRole !== 'VIEWER')))
+
   function handleRetry() {
     setReloadVersion((current) => current + 1)
   }
 
   function handleTaskSaved(updatedTask: Task) {
+    if (task?.projectId !== updatedTask.projectId) {
+      setProjectRole(null)
+      setReloadVersion(current => current + 1)
+    }
     setTask(updatedTask)
     setProjectName(
       resolveProjectName(updatedTask, projects),
@@ -339,12 +365,12 @@ export function TaskDetailPage() {
   }
 
   async function handleDelete(): Promise<void> {
-    if (!task || !session || isDeleting) {
+    if (!task || !session || isDeleting || !canManage) {
       return
     }
 
     const confirmed = window.confirm(
-      `Delete task #${task.id}? This action cannot be undone.`,
+      translate('Delete task #{id}? This action cannot be undone.', { id: task.id }),
     )
 
     if (!confirmed) {
@@ -369,7 +395,7 @@ export function TaskDetailPage() {
       setActionError(
         error instanceof Error
           ? error.message
-          : 'The task could not be deleted.',
+          : translate("The task could not be deleted."),
       )
     } finally {
       setIsDeleting(false)
@@ -379,7 +405,7 @@ export function TaskDetailPage() {
   async function runTaskAction(
     action: TaskAction,
   ): Promise<void> {
-    if (!session || !task) {
+    if (!session || !task || !canTrack) {
       return
     }
 
@@ -427,10 +453,10 @@ export function TaskDetailPage() {
         TaskAction,
         string
       > = {
-        start: 'The timer was started.',
-        pause: 'The timer was paused.',
-        resume: 'The timer was resumed.',
-        complete: 'The task was completed.',
+        start: "The timer was started.",
+        pause: "The timer was paused.",
+        resume: "The timer was resumed.",
+        complete: "The task was completed.",
       }
 
       setActionMessage(successMessages[action])
@@ -445,7 +471,7 @@ export function TaskDetailPage() {
       setActionError(
         error instanceof Error
           ? error.message
-          : 'The task could not be updated.',
+          : translate("The task could not be updated."),
       )
     } finally {
       setActiveAction(null)
@@ -476,7 +502,7 @@ export function TaskDetailPage() {
     }
 
     const confirmed = window.confirm(
-      'Complete this task? A completed task cannot restart its timer.',
+      translate('Complete this task? A completed task cannot restart its timer.'),
     )
 
     if (!confirmed) {
@@ -502,8 +528,8 @@ export function TaskDetailPage() {
     <main className="page">
       <section className="card card--wide">
         <AppHeader
-          title={task?.title ?? 'Task detail'}
-          description="Review and manage task information, assignment and tracked time."
+          title={task?.title ?? translate("Task detail")}
+          description={translate("Review and manage task information, assignment and tracked time.")}
         />
 
         <div
@@ -514,14 +540,14 @@ export function TaskDetailPage() {
             className="task-back-link"
             to="/tasks"
           >
-            Back to tasks
+            {translate("Back to tasks")}
           </Link>
 
           {hasValidTaskId && isLoading && (
             <section className="dashboard-state">
-              <h2>Loading task</h2>
+              <h2>{translate("Loading task")}</h2>
               <p>
-                Retrieving the task, project and assignee.
+                {translate("Retrieving the task, project and assignee.")}
               </p>
             </section>
           )}
@@ -532,10 +558,9 @@ export function TaskDetailPage() {
               className="dashboard-state dashboard-state--error"
               role="alert"
             >
-              <h2>Task not found</h2>
+              <h2>{translate("Task not found")}</h2>
               <p>
-                The requested task does not exist or is no
-                longer available.
+                {translate("The requested task does not exist or is no longer available.")}
               </p>
             </section>
           )}
@@ -548,15 +573,15 @@ export function TaskDetailPage() {
                 className="dashboard-state dashboard-state--error"
                 role="alert"
               >
-                <h2>Task unavailable</h2>
-                <p>{errorMessage}</p>
+                <h2>{translate("Task unavailable")}</h2>
+                <p>{translate(errorMessage ?? '')}</p>
 
                 <button
                   className="secondary-button"
                   type="button"
                   onClick={handleRetry}
                 >
-                  Try again
+                  {translate("Try again")}
                 </button>
               </section>
             )}
@@ -567,15 +592,12 @@ export function TaskDetailPage() {
             !errorMessage &&
             task && (
               <>
-                <section className="task-management-toolbar">
+                {canManage && <section className="task-management-toolbar">
                   <div>
                     <p className="eyebrow">
-                      Task management
+                      {translate("Task management")}
                     </p>
-                    <p>
-                      Edit the task or remove it from the
-                      workspace.
-                    </p>
+                    
                   </div>
 
                   <div className="task-action-buttons">
@@ -590,8 +612,8 @@ export function TaskDetailPage() {
                       }}
                     >
                       {isEditing
-                        ? 'Close editor'
-                        : 'Edit task'}
+                        ? translate("Close editor")
+                        : translate("Edit task")}
                     </button>
 
                     <button
@@ -603,13 +625,14 @@ export function TaskDetailPage() {
                       }}
                     >
                       {isDeleting
-                        ? 'Deleting…'
-                        : 'Delete task'}
+                        ? translate("Deleting…")
+                        : translate("Delete task")}
                     </button>
                   </div>
-                </section>
+                </section>}
 
-                {isEditing && (
+                {isEditing && canManage && (
+                  <FormDrawer title={translate("Edit task")} onClose={() => setIsEditing(false)}>
                   <TaskForm
                     mode="edit"
                     session={session}
@@ -620,16 +643,17 @@ export function TaskDetailPage() {
                       setIsEditing(false)
                     }}
                   />
+                </FormDrawer>
                 )}
 
                 <section className="task-detail-overview">
                   <header className="task-detail-heading">
                     <div>
                       <span className="task-reference">
-                        Task #{task.id}
+                        {translate("Task #")}{task.id}
                       </span>
 
-                      <h2>{task.title}</h2>
+                      <h2>{translate("Task information")}</h2>
                     </div>
 
                     <div className="task-card-badges">
@@ -653,7 +677,7 @@ export function TaskDetailPage() {
 
                   <p className="task-detail-description">
                     {task.description?.trim() ||
-                      'No description has been added.'}
+                      translate("No description has been added.")}
                   </p>
 
                   {task.timerActive && (
@@ -662,16 +686,16 @@ export function TaskDetailPage() {
                         className="timer-indicator-dot"
                         aria-hidden="true"
                       />
-                      Timer currently running
+                      {translate("Timer currently running")}
                     </div>
                   )}
 
                   <dl className="task-detail-metadata">
                     <div>
-                      <dt>Project</dt>
+                      <dt>{translate("Project")}</dt>
                       <dd>
                         {task.projectId === null ? (
-                          projectName
+                          translate('No project')
                         ) : (
                           <Link
                             className="task-relation-link"
@@ -684,12 +708,20 @@ export function TaskDetailPage() {
                     </div>
 
                     <div>
-                      <dt>Assignee</dt>
-                      <dd>{assigneeName}</dd>
+                      <dt>{translate("Assignee")}</dt>
+                      <dd>{task.assigneeId === null ? translate('Not assigned') : assigneeName}</dd>
                     </div>
 
                     <div>
-                      <dt>Tracked time</dt>
+                      <dt>{translate("Planned start date")}</dt>
+                      <dd>{task.plannedStartDate ? new Intl.DateTimeFormat(getLanguage(), { dateStyle: "medium" }).format(parseDate(task.plannedStartDate)) : translate("Not scheduled")}</dd>
+                    </div>
+                    <div>
+                      <dt>{translate("Due date")}</dt>
+                      <dd>{task.dueDate ? new Intl.DateTimeFormat(getLanguage(), { dateStyle: "medium" }).format(parseDate(task.dueDate)) : translate("Not scheduled")}</dd>
+                    </div>
+                    <div>
+                      <dt>{translate("Tracked time")}</dt>
                       <dd>
                         {formatDuration(
                           getDisplayedTime(
@@ -701,12 +733,12 @@ export function TaskDetailPage() {
                     </div>
 
                     <div>
-                      <dt>Timer status</dt>
+                      <dt>{translate("Timer status")}</dt>
                       <dd>{getTimerStatus(task)}</dd>
                     </div>
 
                     <div>
-                      <dt>Timer started</dt>
+                      <dt>{translate("Timer started")}</dt>
                       <dd>
                         {formatDateTime(
                           task.timerStartedAt,
@@ -715,14 +747,14 @@ export function TaskDetailPage() {
                     </div>
 
                     <div>
-                      <dt>Created</dt>
+                      <dt>{translate("Created")}</dt>
                       <dd>
                         {formatDateTime(task.createdAt)}
                       </dd>
                     </div>
 
                     <div>
-                      <dt>Last updated</dt>
+                      <dt>{translate("Last updated")}</dt>
                       <dd>
                         {formatDateTime(task.updatedAt)}
                       </dd>
@@ -736,22 +768,20 @@ export function TaskDetailPage() {
                     <div className="task-timer-controls-heading">
                       <div>
                         <p className="eyebrow">
-                          Timer workflow
+                          {translate("Timer workflow")}
                         </p>
 
-                        <h3>Task controls</h3>
+                        <h3>{translate("Task controls")}</h3>
                       </div>
 
                       <p>
-                        Start, pause or complete the current
-                        task.
+                        {translate("Start, pause or complete the current task.")}
                       </p>
                     </div>
 
-                    {task.status === 'COMPLETED' ? (
+                    {!canTrack ? <p>{translate('Read-only or access not confirmed')}</p> : task.status === 'COMPLETED' ? (
                       <p className="task-completed-message">
-                        This task is completed and its timer
-                        cannot be restarted.
+                        {translate("This task is completed and its timer cannot be restarted.")}
                       </p>
                     ) : (
                       <div className="task-action-buttons">
@@ -763,8 +793,8 @@ export function TaskDetailPage() {
                             onClick={handlePause}
                           >
                             {activeAction === 'pause'
-                              ? 'Pausing...'
-                              : 'Pause timer'}
+                              ? translate("Pausing...")
+                              : translate("Pause timer")}
                           </button>
                         ) : (
                           <button
@@ -774,12 +804,12 @@ export function TaskDetailPage() {
                             onClick={handleStartOrResume}
                           >
                             {activeAction === 'start'
-                              ? 'Starting...'
+                              ? translate("Starting...")
                               : activeAction === 'resume'
-                                ? 'Resuming...'
+                                ? translate("Resuming...")
                                 : shouldResume
-                                  ? 'Resume timer'
-                                  : 'Start timer'}
+                                  ? translate("Resume timer")
+                                  : translate("Start timer")}
                           </button>
                         )}
 
@@ -790,8 +820,8 @@ export function TaskDetailPage() {
                           onClick={handleComplete}
                         >
                           {activeAction === 'complete'
-                            ? 'Completing...'
-                            : 'Complete task'}
+                            ? translate("Completing...")
+                            : translate("Complete task")}
                         </button>
                       </div>
                     )}
@@ -801,7 +831,7 @@ export function TaskDetailPage() {
                         className="task-action-message task-action-message--success"
                         role="status"
                       >
-                        {actionMessage}
+                        {translate(actionMessage ?? '')}
                       </p>
                     )}
 
@@ -810,11 +840,13 @@ export function TaskDetailPage() {
                         className="task-action-message task-action-message--error"
                         role="alert"
                       >
-                        {actionError}
+                        {translate(actionError ?? '')}
                       </p>
                     )}
                   </section>
                 </section>
+                <DocumentsPanel kind="tasks" parentId={task.id} projectId={task.projectId}
+                  standaloneAssigneeId={task.assigneeId} projectRole={projectRole} session={session} />
               </>
             )}
         </div>

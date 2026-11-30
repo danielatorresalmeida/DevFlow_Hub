@@ -6,6 +6,7 @@ on:
       - develop
       - main
       - codex/devflow-security-hardening
+      - feature/attachment-metadata-authorization
 
   push:
     branches:
@@ -110,6 +111,7 @@ jobs:
       DB_PASSWORD: local-ci-only
       DEVFLOW_BOOTSTRAP_ADMIN_ENABLED: 'false'
       PORT: '8080'
+      ATTACHMENT_FILE_MODE: trusted-local
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -155,6 +157,15 @@ jobs:
           set -euo pipefail
           export JWT_SECRET="$(openssl rand -base64 32)"
           export OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY="$RUNNER_TEMP/devflow-object-storage"
+          mkdir -p "$OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY"
+          export STORAGE_OBJECT_RECONCILE_INITIAL_DELAY_MS=1000
+          export STORAGE_OBJECT_RECONCILE_INTERVAL_MS=2000
+          export ORPHAN_FILE="$OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY/upload-00000000-0000-4000-8000-000000000001"
+          printf 'orphan fixture' > "$ORPHAN_FILE"
+          touch -d '2 days ago' "$ORPHAN_FILE"
+          export LEGACY_FILE="$OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY/legacy-file.txt"
+          printf 'legacy fixture' > "$LEGACY_FILE"
+          touch -d '2 days ago' "$LEGACY_FILE"
           java -jar backend/target/devflow-hub.jar > "$RUNNER_TEMP/devflow-api.log" 2>&1 &
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT
@@ -181,12 +192,12 @@ jobs:
           import json, os, urllib.request, urllib.error
 
           base = 'http://127.0.0.1:8080'
-          def request(path, token=None, payload=None, expected=200):
+          def request(path, token=None, payload=None, expected=200, method=None):
               headers = {'Content-Type': 'application/json'}
               if token:
                   headers['Authorization'] = 'Bearer ' + token
               data = json.dumps(payload).encode() if payload is not None else None
-              req = urllib.request.Request(base + path, data=data, headers=headers)
+              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
               try:
                   with urllib.request.urlopen(req, timeout=15) as response:
                       status, body = response.status, response.read()
@@ -194,7 +205,7 @@ jobs:
                   status, body = error.code, error.read()
               assert status == expected, f'{path}: expected {expected}, received {status}'
               print(f'[PASS] {path} -> {status}')
-              return json.loads(body) if body and status == 200 else None
+              return json.loads(body) if body and status in (200, 201) else None
 
           aid = int(os.environ['ATTACHMENT_ID'])
           did = int(os.environ['DOCUMENT_ID'])
@@ -214,4 +225,253 @@ jobs:
           for path in paths:
               request(path, expected=401)
           print('All PostgreSQL attachment metadata authorization checks passed.')
+
+          # Multipart upload and exact byte round-trip against the real storage provider.
+          owner_token = request('/api/auth/login', payload={'email': 'owner@demo.example', 'password': 'DevFlowDemo-2026!'})['accessToken']
+          viewer_token = request('/api/auth/login', payload={'email': 'viewer@demo.example', 'password': 'DevFlowDemo-2026!'})['accessToken']
+          outsider_token = request('/api/auth/login', payload={'email': 'outsider@demo.example', 'password': 'DevFlowDemo-2026!'})['accessToken']
+          contributor_token = request('/api/auth/login', payload={'email': 'contributor@demo.example', 'password': 'DevFlowDemo-2026!'})['accessToken']
+          boundary = 'devflow-ci-file-boundary'
+          file_bytes = b'DevFlow attachment round trip'
+          def upload(token, filename, content, expected, document_id=did):
+              payload = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode() + content + f'\r\n--{boundary}--\r\n'.encode())
+              req = urllib.request.Request(base + f'/api/documents/{document_id}/attachments', data=payload, headers={
+                  'Authorization': 'Bearer ' + token, 'Content-Type': 'multipart/form-data; boundary=' + boundary
+              })
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as response:
+                      status, body = response.status, response.read()
+              except urllib.error.HTTPError as error:
+                  status, body = error.code, error.read()
+              assert status == expected, f'Upload expected {expected}, received {status}'
+              return json.loads(body) if status == 201 else None
+
+          upload(viewer_token, 'notes.txt', file_bytes, 403)
+          upload(contributor_token, 'notes.txt', file_bytes, 403)
+          upload(outsider_token, 'notes.txt', file_bytes, 404)
+          upload(owner_token, 'notes.pdf', file_bytes, 400)
+          upload(owner_token, '../notes.txt', file_bytes, 400)
+          saved = upload(owner_token, 'notes.txt', file_bytes, 201)
+          assert saved['sizeBytes'] == len(file_bytes) and 'storageKey' not in saved
+          content_path = f"/api/attachments/{saved['id']}/content"
+          for token in (owner_token, viewer_token):
+              req = urllib.request.Request(base + content_path, headers={'Authorization': 'Bearer ' + token})
+              with urllib.request.urlopen(req, timeout=15) as response:
+                  assert response.read() == file_bytes
+                  assert response.headers['Content-Type'] == 'application/octet-stream'
+                  assert response.headers['Content-Disposition'].startswith('attachment;')
+                  assert 'no-store' in response.headers['Cache-Control']
+          request(content_path, outsider_token, expected=404)
+          request(content_path, expected=401)
+          request(f'/api/attachments/{aid}/content', owner_token, expected=404)
+          print('All PostgreSQL attachment upload/download checks passed.')
+
+          import subprocess, time, pathlib
+          def storage_path(attachment_id):
+              key = subprocess.check_output(['psql', '-At', '-v', 'ON_ERROR_STOP=1', '-c',
+                  f'SELECT storage_key FROM attachments WHERE id={int(attachment_id)}'], text=True).strip()
+              assert key.startswith('upload-')
+              return pathlib.Path(os.environ['OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY']) / key
+
+          def await_cleanup(file_path):
+              for _ in range(40):
+                  if not file_path.exists():
+                      return
+                  time.sleep(0.5)
+              raise AssertionError('Physical attachment was not cleaned up')
+
+          original_path = storage_path(saved['id'])
+          assert original_path.is_file()
+          delete_path = f"/api/attachments/{saved['id']}"
+          request(delete_path, viewer_token, expected=403, method='DELETE')
+          request(delete_path, outsider_token, expected=404, method='DELETE')
+          assert original_path.is_file()
+          request(delete_path, owner_token, expected=204, method='DELETE')
+          request(content_path, owner_token, expected=404)
+          await_cleanup(original_path)
+
+          # A document cascade must queue physical cleanup as well.
+          project = next(p for p in request('/api/projects', owner_token) if p['name'] == 'Interview Workspace')
+          temporary = request('/api/documents', owner_token, {'title': 'CI cleanup fixture',
+              'content': None, 'projectId': project['id'], 'taskId': None}, expected=201)
+          cascade_attachment = upload(owner_token, 'cascade.txt', file_bytes, 201, temporary['id'])
+          cascade_path = storage_path(cascade_attachment['id'])
+          assert cascade_path.is_file()
+          request(f"/api/documents/{temporary['id']}", owner_token, expected=204, method='DELETE')
+          await_cleanup(cascade_path)
+          await_cleanup(pathlib.Path(os.environ['ORPHAN_FILE']))
+          assert pathlib.Path(os.environ['LEGACY_FILE']).is_file()
+          print('All PostgreSQL attachment deletion and cleanup checks passed.')
+
+          # Quota is enforced even when inserts bypass the HTTP layer; rollback keeps fixtures isolated.
+          subprocess.run(['psql', '-v', 'ON_ERROR_STOP=1'], input="""
+          BEGIN;
+          DO $$ DECLARE i integer; BEGIN
+            FOR i IN 1..20 LOOP
+              INSERT INTO attachments (document_id, original_filename, storage_key, content_type, size_bytes)
+              VALUES (""" + str(did) + """, 'quota.txt', 'upload-' || gen_random_uuid(), 'text/plain', 1);
+            END LOOP;
+            BEGIN
+              INSERT INTO attachments (document_id, original_filename, storage_key, content_type, size_bytes)
+              VALUES (""" + str(did) + """, 'quota.txt', 'upload-' || gen_random_uuid(), 'text/plain', 1);
+              RAISE EXCEPTION 'Quota was not enforced';
+            EXCEPTION WHEN check_violation THEN NULL;
+            END;
+          END $$;
+          ROLLBACK;
+          """, text=True, check=True)
+          print('PostgreSQL attachment quota check passed.')
+
+          tokens = {}
+          for role in ('owner', 'manager', 'viewer', 'contributor', 'outsider'):
+              tokens[role] = request('/api/auth/login', payload={
+                  'email': f'{role}@demo.example', 'password': 'DevFlowDemo-2026!'
+              })['accessToken']
+          owner = tokens['owner']
+          task = next(t for t in request('/api/tasks', owner) if t['title'] == 'Review resource permissions')
+          tid = task['id']
+          path = f'/api/tasks/{tid}/status'
+          for role, expected in [('viewer', 403), ('contributor', 403), ('outsider', 404)]:
+              request(path, tokens[role], {'status': 'REVIEW'}, expected=expected, method='PATCH')
+          request(path, payload={'status': 'REVIEW'}, expected=401, method='PATCH')
+          changed = request(path, owner, {'status': 'REVIEW'}, method='PATCH')
+          assert changed['status'] == 'REVIEW'
+          assert all(changed[key] == task[key] for key in ('title', 'description', 'priority', 'projectId', 'assigneeId', 'totalTimeSeconds'))
+          assert request(f'/api/tasks/{tid}', owner)['status'] == 'REVIEW'
+          request(path, owner, {'status': 'INVALID'}, expected=400, method='PATCH')
+          request(f'/api/tasks/{tid}/start-timer', owner, method='POST')
+          request(path, owner, {'status': 'COMPLETED'}, expected=400, method='PATCH')
+          active = request(f'/api/tasks/{tid}', owner)
+          assert active['timerActive'] and active['status'] == 'IN_PROGRESS'
+          request(f'/api/tasks/{tid}/pause-timer', owner, method='POST')
+          assert request(path, tokens['manager'], {'status': 'COMPLETED'}, method='PATCH')['status'] == 'COMPLETED'
+          assert request(f'/api/tasks/{tid}', owner)['status'] == 'COMPLETED'
+          print('All PostgreSQL task board status checks passed.')
+
+          planning = {key: task[key] for key in ('title', 'description', 'priority', 'projectId', 'assigneeId')}
+          planning.update(status='COMPLETED', plannedStartDate='2027-01-10', dueDate='2027-01-12')
+          task_path = f'/api/tasks/{tid}'
+          request(task_path, tokens['viewer'], planning, expected=403, method='PUT')
+          request(task_path, tokens['outsider'], planning, expected=404, method='PUT')
+          request(task_path, owner, dict(planning, dueDate='2027-01-09'), expected=400, method='PUT')
+          result = request(task_path, owner, planning, method='PUT')
+          assert result['plannedStartDate'] == '2027-01-10' and result['dueDate'] == '2027-01-12'
+          changed = request(path, owner, {'status': 'REVIEW'}, method='PATCH')
+          assert changed['plannedStartDate'] == '2027-01-10' and changed['dueDate'] == '2027-01-12'
+          stored = request(task_path, tokens['viewer'])
+          assert stored['dueDate'] == '2027-01-12'
+          request(task_path, owner, dict(planning, plannedStartDate=None, dueDate=None), method='PUT')
+          stored = request(task_path, owner)
+          assert stored['plannedStartDate'] is None and stored['dueDate'] is None
+          print('All PostgreSQL task planning checks passed.')
           PY
+
+  browser:
+    name: Browser QA (Chromium)
+    # Playwright 1.56 does not support Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: devflow_demo
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d devflow_demo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: local-ci-only
+      PGDATABASE: devflow_demo
+      DB_URL: jdbc:postgresql://127.0.0.1:5432/devflow_demo
+      DB_USERNAME: postgres
+      DB_PASSWORD: local-ci-only
+      DEVFLOW_BOOTSTRAP_ADMIN_ENABLED: 'false'
+      ATTACHMENT_FILE_MODE: trusted-local
+      PORT: '8080'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser QA tools
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/browser-qa" --no-save --ignore-scripts axe-core@4.10.3
+      - name: Initialise disposable database
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 -f database/devflow_hub.sql
+          psql -v ON_ERROR_STOP=1 -f database/demo_seed.sql
+      - name: Build backend
+        working-directory: backend
+        run: |
+          chmod +x mvnw
+          ./mvnw --batch-mode -DskipTests package
+      - name: Build and audit frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
+          npm run build
+      - name: Browser journeys and accessibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          export JWT_SECRET="$(openssl rand -base64 32)"
+          export OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY="$RUNNER_TEMP/qa-storage"
+          export QA_OUTPUT="$RUNNER_TEMP/qa-report"
+          export AXE_SCRIPT="$RUNNER_TEMP/browser-qa/node_modules/axe-core/axe.min.js"
+          mkdir -p "$QA_OUTPUT"
+          java -jar backend/target/devflow-hub.jar > "$RUNNER_TEMP/qa-api.log" 2>&1 &
+          api_pid=$!
+          (cd frontend && exec npm run preview -- --host 127.0.0.1 --port 4173 --strictPort) > "$RUNNER_TEMP/qa-web.log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for i in {1..90}; do
+            if ! kill -0 "$api_pid" "$web_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/qa-api.log" "$RUNNER_TEMP/qa-web.log"
+              exit 1
+            fi
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4173/api/projects || true)" = 401 ]; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/qa-api.log" "$RUNNER_TEMP/qa-web.log"
+            exit 1
+          fi
+          python scripts/browser-qa.py
+      - name: Upload screenshots and accessibility report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devflow-browser-qa
+          path: ${{ runner.temp }}/qa-report/
+          if-no-files-found: warn
+          retention-days: 7

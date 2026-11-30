@@ -1,3 +1,4 @@
+import { translate, useLanguage } from '../i18n/language'
 import {
   useEffect,
   useMemo,
@@ -26,6 +27,10 @@ interface TaskFormProps {
   session: AuthSession
   projects: Project[]
   initialTask?: Task
+  defaultDate?: string
+  defaultDueDate?: string
+  defaultStatus?: TaskStatus
+  defaultProjectId?: number
   onSaved: (task: Task) => void
   onCancel: () => void
 }
@@ -37,6 +42,8 @@ interface TaskFormValues {
   priority: TaskPriority
   projectId: string
   assigneeId: string
+  plannedStartDate: string
+  dueDate: string
 }
 
 const taskStatuses: TaskStatus[] = [
@@ -53,21 +60,27 @@ const taskPriorities: TaskPriority[] = [
 ]
 
 function formatLabel(value: string): string {
-  return value
+  return translate(value
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function createInitialValues(
   session: AuthSession,
   initialTask?: Task,
+  defaultDate?: string,
+  defaultDueDate?: string,
+  defaultStatus?: TaskStatus,
+  defaultProjectId?: number,
 ): TaskFormValues {
   if (initialTask) {
     return {
+      plannedStartDate: initialTask.plannedStartDate ?? '',
+      dueDate: initialTask.dueDate ?? '',
       title: initialTask.title,
       description: initialTask.description ?? '',
       status: initialTask.status,
@@ -80,11 +93,13 @@ function createInitialValues(
   }
 
   return {
+    plannedStartDate: defaultDate ?? '',
+    dueDate: defaultDueDate ?? defaultDate ?? '',
     title: '',
     description: '',
-    status: 'PENDING',
+    status: defaultStatus ?? 'PENDING',
     priority: 'MEDIUM',
-    projectId: '',
+    projectId: defaultProjectId?.toString() ?? '',
     assigneeId: session.collaborator.id.toString(),
   }
 }
@@ -102,11 +117,16 @@ export function TaskForm({
   session,
   projects,
   initialTask,
+  defaultDate,
+  defaultDueDate,
+  defaultStatus,
+  defaultProjectId,
   onSaved,
   onCancel,
 }: TaskFormProps) {
+  useLanguage()
   const [values, setValues] = useState(
-    () => createInitialValues(session, initialTask),
+    () => createInitialValues(session, initialTask, defaultDate, defaultDueDate, defaultStatus, defaultProjectId),
   )
   const [projectMembers, setProjectMembers] =
     useState<ProjectMember[]>([])
@@ -200,7 +220,7 @@ export function TaskForm({
         setMembersError(
           error instanceof Error
             ? error.message
-            : 'Project members could not be loaded.',
+            : translate("Project members could not be loaded."),
         )
       } finally {
         if (!controller.signal.aborted) {
@@ -285,6 +305,8 @@ export function TaskForm({
 
   function buildInput(): TaskInput {
     return {
+      plannedStartDate: values.plannedStartDate || null,
+      dueDate: values.dueDate || null,
       title: values.title.trim(),
       description:
         values.description.trim().length > 0
@@ -305,6 +327,11 @@ export function TaskForm({
     event.preventDefault()
 
     if (submitDisabled) {
+      return
+    }
+
+    if (values.plannedStartDate && values.dueDate && values.dueDate < values.plannedStartDate) {
+      setFormError('Task due date cannot be before its planned start date.')
       return
     }
 
@@ -348,20 +375,20 @@ export function TaskForm({
         <div>
           <p className="eyebrow">
             {mode === 'create'
-              ? 'New task'
-              : 'Task management'}
+              ? translate("New task")
+              : translate("Task management")}
           </p>
           <h2>
             {mode === 'create'
-              ? 'Create task'
-              : 'Edit task'}
+              ? translate("Create task")
+              : translate("Edit task")}
           </h2>
         </div>
 
         <p>
           {mode === 'create'
-            ? 'Create a personal task or assign work inside an accessible project.'
-            : 'Update the task details, assignment, priority and status.'}
+            ? translate("Create a personal task or assign work inside an accessible project.")
+            : translate("Update the task details, assignment, priority and status.")}
         </p>
       </div>
 
@@ -372,7 +399,7 @@ export function TaskForm({
       >
         <div className="task-form-grid">
           <label className="task-form-field task-form-field--wide">
-            <span>Title</span>
+            <span>{translate("Title")}</span>
             <input
               type="text"
               maxLength={150}
@@ -385,13 +412,13 @@ export function TaskForm({
             />
             {validationErrors.title && (
               <span className="field-error">
-                {validationErrors.title}
+                {translate(validationErrors.title)}
               </span>
             )}
           </label>
 
           <label className="task-form-field">
-            <span>Project</span>
+            <span>{translate("Project")}</span>
             <select
               value={values.projectId}
               onChange={(event) => {
@@ -410,7 +437,7 @@ export function TaskForm({
               }}
             >
               <option value="">
-                No project (personal task)
+                {translate("No project (personal task)")}
               </option>
               {projects.map((project) => (
                 <option
@@ -424,7 +451,7 @@ export function TaskForm({
           </label>
 
           <label className="task-form-field">
-            <span>Assignee</span>
+            <span>{translate("Assignee")}</span>
             {selectedProjectId === null ? (
               <input
                 type="text"
@@ -449,8 +476,8 @@ export function TaskForm({
               >
                 <option value="">
                   {isLoadingMembers
-                    ? 'Loading project members…'
-                    : 'Not assigned'}
+                    ? translate("Loading project members…")
+                    : translate('Not assigned')}
                 </option>
                 {assignableMembers.map((member) => (
                   <option
@@ -466,8 +493,9 @@ export function TaskForm({
           </label>
 
           <label className="task-form-field">
-            <span>Status</span>
+            <span>{translate("Status")}</span>
             <select
+              aria-label={translate("Status")}
               value={values.status}
               onChange={(event) => {
                 updateValue(
@@ -486,7 +514,7 @@ export function TaskForm({
           </label>
 
           <label className="task-form-field">
-            <span>Priority</span>
+            <span>{translate("Priority")}</span>
             <select
               value={values.priority}
               onChange={(event) => {
@@ -504,8 +532,17 @@ export function TaskForm({
             </select>
           </label>
 
+          <label className="task-form-field">
+            <span>{translate("Planned start date")}</span>
+            <input type="date" value={values.plannedStartDate} onChange={(event) => updateValue('plannedStartDate', event.target.value)} />
+          </label>
+          <label className="task-form-field">
+            <span>{translate("Due date")}</span>
+            <input type="date" value={values.dueDate} onChange={(event) => updateValue('dueDate', event.target.value)} />
+          </label>
+
           <label className="task-form-field task-form-field--wide">
-            <span>Description</span>
+            <span>{translate("Description")}</span>
             <textarea
               maxLength={3000}
               rows={5}
@@ -522,7 +559,7 @@ export function TaskForm({
             />
             {validationErrors.description && (
               <span className="field-error">
-                {validationErrors.description}
+                {translate(validationErrors.description)}
               </span>
             )}
           </label>
@@ -533,7 +570,7 @@ export function TaskForm({
             className="task-action-message task-action-message--error"
             role="alert"
           >
-            {membersError}
+            {translate(membersError ?? '')}
           </p>
         )}
 
@@ -544,13 +581,13 @@ export function TaskForm({
               className="task-action-message task-action-message--error"
               role="alert"
             >
-              Your Viewer membership allows consultation only.
+              {translate("Your Viewer membership allows consultation only.")}
             </p>
           )}
 
         {isStatusLocked && (
           <p className="task-form-note">
-            Pause the active timer before changing the task status.
+            {translate("Pause the active timer before changing the task status.")}
           </p>
         )}
 
@@ -559,7 +596,7 @@ export function TaskForm({
             className="task-action-message task-action-message--error"
             role="alert"
           >
-            {formError}
+            {translate(formError ?? '')}
           </p>
         )}
 
@@ -570,10 +607,10 @@ export function TaskForm({
             disabled={submitDisabled}
           >
             {isSubmitting
-              ? 'Saving…'
+              ? translate("Saving…")
               : mode === 'create'
-                ? 'Create task'
-                : 'Save task'}
+                ? translate("Create task")
+                : translate("Save task")}
           </button>
 
           <button
@@ -582,7 +619,7 @@ export function TaskForm({
             onClick={onCancel}
             disabled={isSubmitting}
           >
-            Cancel
+            {translate("Cancel")}
           </button>
         </div>
       </form>

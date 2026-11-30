@@ -1,3 +1,4 @@
+import { translate, useLanguage } from '../i18n/language'
 import {
   useState,
   type FormEvent,
@@ -27,13 +28,13 @@ type ActionMessage = {
 }
 
 function formatRole(role: string): string {
-  return role
+  return translate(role
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function getErrorMessage(
@@ -63,6 +64,7 @@ export function ProjectOwnershipTransferPanel({
   onTransferComplete,
   onRefresh,
 }: ProjectOwnershipTransferPanelProps) {
+  useLanguage()
   const actorMembership = members.find((member) => (
     member.collaboratorId ===
       session.collaborator.id &&
@@ -129,8 +131,7 @@ export function ProjectOwnershipTransferPanel({
     }
 
     const confirmed = window.confirm(
-      `Transfer ownership to ${selectedMember.collaboratorName}? ` +
-      'You will become a Manager and the selected member will become the project Owner and manager.',
+      translate('Transfer ownership to {name}? You will become a Manager and the selected member will become the project Owner and manager.', { name: selectedMember.collaboratorName }),
     )
 
     if (!confirmed) {
@@ -167,21 +168,19 @@ export function ProjectOwnershipTransferPanel({
     <section className="project-ownership-transfer-panel">
       <div className="project-detail-section-heading">
         <div>
-          <p className="eyebrow">Project ownership</p>
-          <h2>Transfer ownership</h2>
+          <p className="eyebrow">{translate("Project ownership")}</p>
+          <h2>{translate("Transfer ownership")}</h2>
         </div>
 
         <span className="membership-role-badge membership-role-badge--owner">
-          Owner only
+          {translate("Owner only")}
         </span>
       </div>
 
       <div className="project-ownership-warning">
-        <strong>This is a high-impact operation.</strong>
+        <strong>{translate("This is a high-impact operation.")}</strong>
         <p>
-          The selected member will become both project Owner
-          and manager. Your membership will change from Owner
-          to Manager immediately.
+          {translate("The selected member will become both project Owner and manager. Your membership will change from Owner to Manager immediately.")}
         </p>
       </div>
 
@@ -190,7 +189,7 @@ export function ProjectOwnershipTransferPanel({
         onSubmit={handleSubmit}
       >
         <label className="project-member-field">
-          <span>New owner</span>
+          <span>{translate("New owner")}</span>
           <select
             value={selectedCollaboratorId}
             onChange={(event) => {
@@ -207,8 +206,8 @@ export function ProjectOwnershipTransferPanel({
           >
             <option value="">
               {eligibleMembers.length === 0
-                ? 'No eligible members available'
-                : 'Select a project member'}
+                ? translate('No eligible members available')
+                : translate('Select a project member')}
             </option>
 
             {eligibleMembers.map((member) => (
@@ -239,8 +238,7 @@ export function ProjectOwnershipTransferPanel({
           />
 
           <span>
-            I understand that ownership and project management
-            responsibility will move to the selected member.
+            {translate("I understand that ownership and project management responsibility will move to the selected member.")}
           </span>
         </label>
 
@@ -254,8 +252,8 @@ export function ProjectOwnershipTransferPanel({
           }
         >
           {isBusy
-            ? 'Transferring...'
-            : 'Transfer ownership'}
+            ? translate('Transferring...')
+            : translate('Transfer ownership')}
         </button>
       </form>
 
@@ -264,7 +262,7 @@ export function ProjectOwnershipTransferPanel({
           className="project-member-message project-member-message--error project-ownership-error"
           role="alert"
         >
-          <p>{message.text}</p>
+          <p>{translate(message.text)}</p>
 
           {message.isConflict && (
             <button
@@ -273,7 +271,7 @@ export function ProjectOwnershipTransferPanel({
               onClick={onRefresh}
               disabled={isBusy}
             >
-              Refresh project data
+              {translate("Refresh project data")}
             </button>
           )}
         </div>

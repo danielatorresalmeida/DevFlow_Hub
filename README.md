@@ -18,7 +18,7 @@ Real screenshots from the September 2026 local PostgreSQL demonstration; not a l
 - Project and task management with team memberships, role-based permissions and ownership transfer.
 - Personal task timers and tracked work time.
 - PostgreSQL persistence and an authenticated dashboard.
-- Document CRUD and attachment metadata reads through the API on the development candidate; no document UI or file-content endpoints yet.
+- On the workspace candidate, project/task document panels support text notes, search, permission-aware CRUD and attachment metadata. The latest development candidate adds bounded local file upload and authenticated downloads. The latest revision adds authorised attachment deletion, PostgreSQL-backed deferred cleanup (including cascades) and managed-storage quotas. Managed-file reconciliation and process-local request limits are implemented on the latest candidate. File transfers are disabled by default; local trusted testing or a loopback ClamAV daemon must be configured explicitly. Real antivirus validation, temporary-file recovery, reverse-proxy limits and public-deployment review remain outstanding.
 
 ## Architecture
 
@@ -154,7 +154,7 @@ npm audit
 npm audit --omit=dev
 ```
 
-Local validation on 30 November 2026 for the development candidate: 292 backend tests (H2), 53 frontend tests, lint and production build passed. npm reported zero known vulnerabilities after the lockfile update. This is not a comprehensive security audit; PostgreSQL validation on the updated revision and protected-branch integration remain pending.
+Verified baseline on 30 November 2026: [GitHub Actions run 191](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46490028564) at commit `c004318` passed 297 backend tests, 86 frontend tests across 21 files, lint, production build, PostgreSQL integration and Browser QA (Chromium). The browser job captured 22 screens with zero recorded findings and zero page errors. npm audit reported zero known vulnerabilities at the time. This is not a comprehensive security audit or WCAG certification. Subsequent changes, human review and protected-branch integration require their own validation.
 
 For the PostgreSQL walkthrough and scripts see [local demo](docs/DEMO.md). Historical Phase 2 evidence: [validation notes](docs/phase2-validation.md).
 
@@ -175,7 +175,7 @@ Generated build output, installed dependencies and private local configuration a
 
 The academic submission is preserved by tag `submission-2026-07-30`. Phase 2 ([#53](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/53)) and attachment metadata authorization ([#60](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/60)) are development work pending integration.
 
-Next: reconcile protected branches, validate PostgreSQL, improve the interface, add document management and task planning, internationalise and prepare an isolated public demo. See [release readiness](https://github.com/danielatorresalmeida/DevFlow_Hub/issues/59).
+Workspace navigation, dashboard, projects, Kanban, documents and attachment lifecycle are implemented in [PR #61](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/61). The latest candidate adds optional planned start and due dates, month/week calendar, project and assignee filters, overdue/unscheduled lists and task creation from a selected day. Reapply database/devflow_hub.sql before starting this revision against an existing PostgreSQL database. Appearance now supports light, dark and system preferences stored locally in the browser, including on the sign-in page. The latest candidate adds a central English (en-GB) / Portuguese (pt-PT) catalogue and a persistent language selector, translated navigation, forms, calendar, documents and membership controls. Unknown API messages fall back to their original text. Next: translation and visual review, isolated public demo. See [release readiness](https://github.com/danielatorresalmeida/DevFlow_Hub/issues/59).
 
 No public deployment is currently claimed.
 

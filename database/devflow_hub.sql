@@ -374,5 +374,66 @@ CREATE INDEX IF NOT EXISTS
         status
     );
 
+
+-- Task planning: nullable dates preserve existing tasks.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS planned_start_date DATE;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS due_date DATE;
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_planned_dates_check;
+ALTER TABLE tasks ADD CONSTRAINT tasks_planned_dates_check
+    CHECK (planned_start_date IS NULL OR due_date IS NULL OR due_date >= planned_start_date);
+CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date);
+
+-- 7. Managed attachment lifecycle (only server-generated upload keys).
+CREATE TABLE IF NOT EXISTS attachment_cleanup_queue (
+    storage_key VARCHAR(500) PRIMARY KEY,
+    size_bytes BIGINT NOT NULL CHECK (size_bytes >= 0),
+    queued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    next_attempt_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE attachment_cleanup_queue ADD COLUMN IF NOT EXISTS next_attempt_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+CREATE OR REPLACE FUNCTION queue_managed_attachment_cleanup()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.storage_key ~ '^upload-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        INSERT INTO attachment_cleanup_queue (storage_key, size_bytes)
+        VALUES (OLD.storage_key, OLD.size_bytes)
+        ON CONFLICT (storage_key) DO NOTHING;
+    END IF;
+    RETURN OLD;
+END $$;
+
+DROP TRIGGER IF EXISTS trg_attachment_cleanup ON attachments;
+CREATE TRIGGER trg_attachment_cleanup AFTER DELETE ON attachments
+FOR EACH ROW EXECUTE FUNCTION queue_managed_attachment_cleanup();
+
+CREATE OR REPLACE FUNCTION enforce_managed_attachment_quota()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.storage_key !~ '^upload-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+        RETURN NEW;
+    END IF;
+    PERFORM pg_advisory_xact_lock(483917602);
+    IF NEW.size_bytes <= 0 OR NEW.size_bytes > 10485760 THEN
+        RAISE EXCEPTION 'Attachment file size limit exceeded' USING ERRCODE = '23514';
+    END IF;
+    IF (SELECT count(*) FROM attachments WHERE document_id = NEW.document_id
+        AND storage_key ~ '^upload-[0-9a-f-]{36}$') >= 20
+       OR (SELECT COALESCE(sum(size_bytes), 0) FROM attachments WHERE document_id = NEW.document_id
+           AND storage_key ~ '^upload-[0-9a-f-]{36}$') + NEW.size_bytes > 52428800 THEN
+        RAISE EXCEPTION 'Document attachment quota exceeded' USING ERRCODE = '23514';
+    END IF;
+    IF (SELECT COALESCE(sum(size_bytes), 0) FROM attachments WHERE storage_key ~ '^upload-[0-9a-f-]{36}$')
+       + (SELECT COALESCE(sum(size_bytes), 0) FROM attachment_cleanup_queue)
+       + NEW.size_bytes > 262144000 THEN
+        RAISE EXCEPTION 'Workspace attachment quota exceeded' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS trg_attachment_quota ON attachments;
+CREATE TRIGGER trg_attachment_quota BEFORE INSERT ON attachments
+FOR EACH ROW EXECUTE FUNCTION enforce_managed_attachment_quota();
+
 -- Demo data is opt-in: see demo_seed.sql (devflow_demo database only).
 COMMIT;

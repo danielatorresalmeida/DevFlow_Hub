@@ -1,3 +1,5 @@
+import { FormDrawer } from '../components/FormDrawer'
+import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import {
   Link,
@@ -14,6 +16,7 @@ import {
 import { getTasks } from '../api/tasksApi'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/AppHeader'
+import { DocumentsPanel } from '../components/DocumentsPanel'
 import { ProjectForm } from '../components/ProjectForm'
 import type { ProjectManagerOption } from '../components/ProjectForm'
 import { ProjectMembersPanel } from '../components/ProjectMembersPanel'
@@ -30,26 +33,23 @@ interface ProjectTaskItem extends Task {
   assigneeName: string
 }
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
+const dateFormatter = () => new Intl.DateTimeFormat(getLanguage(), {
   dateStyle: 'medium',
 })
 
-const dateTimeFormatter = new Intl.DateTimeFormat(
-  undefined,
-  {
+const dateTimeFormatter = () => new Intl.DateTimeFormat(getLanguage(), {
     dateStyle: 'medium',
     timeStyle: 'short',
-  },
-)
+  })
 
 function formatLabel(value: string): string {
-  return value
+  return translate(value
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function getStatusClassName(status: string): string {
@@ -66,30 +66,30 @@ function getPriorityClassName(priority: string): string {
 
 function formatDate(value: string | null): string {
   if (!value) {
-    return 'Not set'
+    return translate("Not set")
   }
 
   const date = new Date(`${value}T00:00:00`)
 
   if (Number.isNaN(date.getTime())) {
-    return 'Not set'
+    return translate("Not set")
   }
 
-  return dateFormatter.format(date)
+  return dateFormatter().format(date)
 }
 
 function formatDateTime(value: string | null): string {
   if (!value) {
-    return 'Not set'
+    return translate("Not set")
   }
 
   const date = new Date(value)
 
   if (Number.isNaN(date.getTime())) {
-    return 'Not set'
+    return translate("Not set")
   }
 
-  return dateTimeFormatter.format(date)
+  return dateTimeFormatter().format(date)
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -116,6 +116,7 @@ function formatDuration(totalSeconds: number): string {
 }
 
 export function ProjectDetailPage() {
+  useLanguage()
   const { session } = useAuth()
   const navigate = useNavigate()
   const { projectId: projectIdParameter } = useParams()
@@ -140,12 +141,12 @@ export function ProjectDetailPage() {
     useState<ProjectMember[]>([])
 
   const [ownershipTransferNotice, setOwnershipTransferNotice] =
-    useState<string | null>(null)
+    useState<{ name: string } | null>(null)
 
   const [isEditing, setIsEditing] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [projectActionMessage, setProjectActionMessage] =
-    useState<string | null>(null)
+    useState<{ id: number } | null>(null)
   const [projectActionError, setProjectActionError] =
     useState<string | null>(null)
 
@@ -265,7 +266,7 @@ export function ProjectDetailPage() {
         setErrorMessage(
           error instanceof Error
             ? error.message
-            : 'The project detail could not be loaded.',
+            : translate("The project detail could not be loaded."),
         )
       } finally {
         if (!controller.signal.aborted) {
@@ -331,9 +332,7 @@ export function ProjectDetailPage() {
     )
     setIsEditing(false)
     setProjectActionError(null)
-    setProjectActionMessage(
-      `Project #${savedProject.id} was updated.`,
-    )
+    setProjectActionMessage({ id: savedProject.id })
   }
 
   async function handleDeleteProject() {
@@ -342,7 +341,7 @@ export function ProjectDetailPage() {
     }
 
     const confirmed = window.confirm(
-      `Delete project "${project.name}"? Associated tasks will remain available without this project.`,
+      translate('Delete project "{name}"? Associated tasks will remain available without this project.', { name: project.name }),
     )
 
     if (!confirmed) {
@@ -367,7 +366,7 @@ export function ProjectDetailPage() {
       setProjectActionError(
         error instanceof Error
           ? error.message
-          : 'The project could not be deleted.',
+          : translate("The project could not be deleted."),
       )
     } finally {
       setIsDeleting(false)
@@ -410,17 +409,15 @@ export function ProjectDetailPage() {
       })
     ))
 
-    setOwnershipTransferNotice(
-      `Ownership was transferred to ${response.newOwner.collaboratorName}. Your project role is now Manager.`,
-    )
+    setOwnershipTransferNotice({ name: response.newOwner.collaboratorName })
   }
 
   return (
     <main className="page">
       <section className="card card--wide">
         <AppHeader
-          title={project?.name ?? 'Project detail'}
-          description="Review project information, members and associated tasks."
+          title={project?.name ?? translate("Project detail")}
+          description={translate("Review project information, members and associated tasks.")}
         />
 
         <div
@@ -431,14 +428,14 @@ export function ProjectDetailPage() {
             className="project-back-link"
             to="/projects"
           >
-            Back to projects
+            {translate("Back to projects")}
           </Link>
 
           {hasValidProjectId && isLoading && (
             <section className="dashboard-state">
-              <h2>Loading project</h2>
+              <h2>{translate("Loading project")}</h2>
               <p>
-                Retrieving the project, members, manager and tasks.
+                {translate("Retrieving the project, members, manager and tasks.")}
               </p>
             </section>
           )}
@@ -449,10 +446,9 @@ export function ProjectDetailPage() {
               className="dashboard-state dashboard-state--error"
               role="alert"
             >
-              <h2>Project not found</h2>
+              <h2>{translate("Project not found")}</h2>
               <p>
-                The requested project does not exist or is
-                no longer available.
+                {translate("The requested project does not exist or is no longer available.")}
               </p>
             </section>
           )}
@@ -465,15 +461,15 @@ export function ProjectDetailPage() {
                 className="dashboard-state dashboard-state--error"
                 role="alert"
               >
-                <h2>Project unavailable</h2>
-                <p>{errorMessage}</p>
+                <h2>{translate("Project unavailable")}</h2>
+                <p>{translate(errorMessage ?? '')}</p>
 
                 <button
                   className="secondary-button"
                   type="button"
                   onClick={handleRetry}
                 >
-                  Try again
+                  {translate("Try again")}
                 </button>
               </section>
             )}
@@ -488,10 +484,10 @@ export function ProjectDetailPage() {
                   <header className="project-detail-heading">
                     <div>
                       <span className="project-reference">
-                        Project #{project.id}
+                        {translate("Project #")}{project.id}
                       </span>
 
-                      <h2>{project.name}</h2>
+                      <h2>{translate("Project information")}</h2>
                     </div>
 
                     <span
@@ -505,31 +501,31 @@ export function ProjectDetailPage() {
 
                   <p className="project-detail-description">
                     {project.description?.trim() ||
-                      'No description has been added.'}
+                      translate("No description has been added.")}
                   </p>
 
                   <dl className="project-detail-metadata">
                     <div>
-                      <dt>Manager</dt>
-                      <dd>{managerName}</dd>
+                      <dt>{translate("Manager")}</dt>
+                      <dd>{project.managerId === null ? translate('Not assigned') : managerName}</dd>
                     </div>
 
                     <div>
-                      <dt>Start date</dt>
+                      <dt>{translate("Start date")}</dt>
                       <dd>
                         {formatDate(project.startDate)}
                       </dd>
                     </div>
 
                     <div>
-                      <dt>End date</dt>
+                      <dt>{translate("End date")}</dt>
                       <dd>
                         {formatDate(project.endDate)}
                       </dd>
                     </div>
 
                     <div>
-                      <dt>Associated tasks</dt>
+                      <dt>{translate("Associated tasks")}</dt>
                       <dd>{projectTasks.length}</dd>
                     </div>
                   </dl>
@@ -539,12 +535,9 @@ export function ProjectDetailPage() {
                   <section className="task-management-toolbar">
                     <div>
                       <p className="eyebrow">
-                        Project management
+                        {translate("Project management")}
                       </p>
-                      <p>
-                        Update the project information or remove
-                        it when it is no longer required.
-                      </p>
+                      
                     </div>
 
                     <div className="task-detail-actions">
@@ -560,8 +553,8 @@ export function ProjectDetailPage() {
                           disabled={isDeleting}
                         >
                           {isEditing
-                            ? 'Close edit form'
-                            : 'Edit project'}
+                            ? translate("Close edit form")
+                            : translate("Edit project")}
                         </button>
                       )}
 
@@ -575,8 +568,8 @@ export function ProjectDetailPage() {
                           disabled={isDeleting}
                         >
                           {isDeleting
-                            ? 'Deleting...'
-                            : 'Delete project'}
+                            ? translate("Deleting...")
+                            : translate("Delete project")}
                         </button>
                       )}
                     </div>
@@ -584,6 +577,7 @@ export function ProjectDetailPage() {
                 )}
 
                 {isEditing && canEditProject && (
+                  <FormDrawer title={translate("Edit project")} onClose={() => setIsEditing(false)}>
                   <ProjectForm
                     mode="edit"
                     session={session}
@@ -594,6 +588,7 @@ export function ProjectDetailPage() {
                       setIsEditing(false)
                     }}
                   />
+                </FormDrawer>
                 )}
 
                 {projectActionMessage && (
@@ -601,7 +596,7 @@ export function ProjectDetailPage() {
                     className="task-action-message task-action-message--success"
                     role="status"
                   >
-                    {projectActionMessage}
+                    {translate('Project #{id} was updated.', { id: projectActionMessage.id })}
                   </p>
                 )}
 
@@ -610,7 +605,7 @@ export function ProjectDetailPage() {
                     className="task-action-message task-action-message--error"
                     role="alert"
                   >
-                    {projectActionError}
+                    {translate(projectActionError)}
                   </p>
                 )}
 
@@ -619,52 +614,30 @@ export function ProjectDetailPage() {
                     className="project-member-message project-member-message--success"
                     role="status"
                   >
-                    {ownershipTransferNotice}
+                    {translate('Ownership was transferred to {name}. Your project role is now Manager.', { name: ownershipTransferNotice.name })}
                   </p>
                 )}
-
-                <ProjectOwnershipTransferPanel
-                  projectId={project.id}
-                  session={session}
-                  members={projectMembers}
-                  onTransferComplete={
-                    handleOwnershipTransferred
-                  }
-                  onRefresh={handleRetry}
-                />
-
-                <ProjectMembersPanel
-                  projectId={project.id}
-                  projectManagerId={project.managerId}
-                  session={session}
-                  collaborators={collaborators}
-                  members={projectMembers}
-                  onMembersChange={setProjectMembers}
-                />
 
                 <section className="project-detail-tasks">
                   <div className="project-detail-section-heading">
                     <div>
                       <p className="eyebrow">
-                        Project work
+                        {translate("Project work")}
                       </p>
-                      <h2>Associated tasks</h2>
+                      <h2>{translate("Associated tasks")}</h2>
                     </div>
 
                     <span className="project-task-count">
                       {projectTasks.length}{' '}
-                      {projectTasks.length === 1
-                        ? 'task'
-                        : 'tasks'}
+                      {translate(projectTasks.length === 1 ? 'task' : 'tasks')}
                     </span>
                   </div>
 
                   {projectTasks.length === 0 && (
                     <section className="dashboard-state">
-                      <h3>No associated tasks</h3>
+                      <h3>{translate("No associated tasks")}</h3>
                       <p>
-                        Tasks assigned to this project will
-                        appear here.
+                        {translate("Tasks assigned to this project will appear here.")}
                       </p>
                     </section>
                   )}
@@ -679,7 +652,7 @@ export function ProjectDetailPage() {
                           <header className="project-task-header">
                             <div>
                               <span className="task-reference">
-                                Task #{task.id}
+                                {translate("Task #")}{task.id}
                               </span>
 
                               <h3>{task.title}</h3>
@@ -706,7 +679,7 @@ export function ProjectDetailPage() {
 
                           <p className="project-task-description">
                             {task.description?.trim() ||
-                              'No description has been added.'}
+                              translate("No description has been added.")}
                           </p>
 
                           {task.timerActive && (
@@ -715,18 +688,18 @@ export function ProjectDetailPage() {
                                 className="timer-indicator-dot"
                                 aria-hidden="true"
                               />
-                              Timer currently running
+                              {translate("Timer currently running")}
                             </div>
                           )}
 
                           <dl className="project-task-metadata">
                             <div>
-                              <dt>Assignee</dt>
-                              <dd>{task.assigneeName}</dd>
+                              <dt>{translate("Assignee")}</dt>
+                              <dd>{task.assigneeId === null ? translate('Not assigned') : task.assigneeName}</dd>
                             </div>
 
                             <div>
-                              <dt>Tracked time</dt>
+                              <dt>{translate("Tracked time")}</dt>
                               <dd>
                                 {formatDuration(
                                   task.totalTimeSeconds,
@@ -735,7 +708,7 @@ export function ProjectDetailPage() {
                             </div>
 
                             <div>
-                              <dt>Last updated</dt>
+                              <dt>{translate("Last updated")}</dt>
                               <dd>
                                 {formatDateTime(
                                   task.updatedAt,
@@ -749,7 +722,7 @@ export function ProjectDetailPage() {
                               className="task-detail-link"
                               to={`/tasks/${task.id}`}
                             >
-                              View task
+                              {translate("View task")}
                             </Link>
                           </footer>
                         </article>
@@ -757,6 +730,29 @@ export function ProjectDetailPage() {
                     </div>
                   )}
                 </section>
+
+                <DocumentsPanel kind="projects" parentId={project.id} projectId={project.id}
+                  projectRole={currentMembership?.role ?? null} session={session} />
+
+                <ProjectMembersPanel
+                  projectId={project.id}
+                  projectManagerId={project.managerId}
+                  session={session}
+                  collaborators={collaborators}
+                  members={projectMembers}
+                  onMembersChange={setProjectMembers}
+                />
+
+                <ProjectOwnershipTransferPanel
+                  projectId={project.id}
+                  session={session}
+                  members={projectMembers}
+                  onTransferComplete={
+                    handleOwnershipTransferred
+                  }
+                  onRefresh={handleRetry}
+                />
+
               </>
             )}
         </div>

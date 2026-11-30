@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 @Entity
@@ -45,6 +46,17 @@ public class Task {
 
     @Column(name = "assignee_id")
     private Long assigneeId;
+
+    @Column(name = "planned_start_date")
+    private LocalDate plannedStartDate;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    public LocalDate getPlannedStartDate() { return plannedStartDate; }
+    public void setPlannedStartDate(LocalDate plannedStartDate) { this.plannedStartDate = plannedStartDate; }
+    public LocalDate getDueDate() { return dueDate; }
+    public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
 
     @Column(name = "total_time_seconds", nullable = false)
     private Long totalTimeSeconds = 0L;

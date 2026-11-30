@@ -1,4 +1,7 @@
-﻿import { useState, type FormEvent } from 'react'
+import { translate, useLanguage } from '../i18n/language'
+import { LanguageSelector } from '../components/LanguageSelector'
+import { ThemeSelector } from '../components/ThemeSelector'
+import { useState, type FormEvent } from 'react'
 import {
   Navigate,
   useLocation,
@@ -13,6 +16,7 @@ interface LoginLocationState {
 }
 
 export function LoginPage() {
+  useLanguage()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [formError, setFormError] = useState('')
@@ -73,21 +77,22 @@ export function LoginPage() {
   return (
     <main className="page">
       <section className="card">
+        <div className="public-appearance"><LanguageSelector /><ThemeSelector /></div>
         <p className="eyebrow">DevFlow Hub</p>
-        <h1>Sign in</h1>
+        <h1>{translate("Sign in")}</h1>
 
         <p className="description">
-          Access the DevFlow Hub workspace using your account.
+          {translate("Access the DevFlow Hub workspace using your account.")}
         </p>
 
         {formError && (
           <p className="form-error" role="alert">
-            {formError}
+            {translate(formError ?? '')}
           </p>
         )}
 
         <form className="form" onSubmit={handleSubmit}>
-          <label htmlFor="email">Email</label>
+          <label htmlFor="email">{translate("Email")}</label>
 
           <input
             id="email"
@@ -111,18 +116,18 @@ export function LoginPage() {
               id="email-error"
               className="field-error"
             >
-              {fieldErrors.email}
+              {translate(fieldErrors.email)}
             </span>
           )}
 
-          <label htmlFor="password">Password</label>
+          <label htmlFor="password">{translate("Password")}</label>
 
           <input
             id="password"
             name="password"
             type="password"
             value={password}
-            placeholder="Enter your password"
+            placeholder={translate("Enter your password")}
             autoComplete="current-password"
             maxLength={128}
             required
@@ -143,12 +148,12 @@ export function LoginPage() {
               id="password-error"
               className="field-error"
             >
-              {fieldErrors.password}
+              {translate(fieldErrors.password)}
             </span>
           )}
 
           <button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Signing in...' : 'Sign in'}
+            {isSubmitting ? translate("Signing in...") : translate("Sign in")}
           </button>
         </form>
       </section>

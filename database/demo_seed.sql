@@ -42,8 +42,10 @@ JOIN projects p ON p.name = demo.project_name
 JOIN collaborators c ON c.email = demo.email
 ON CONFLICT (project_id, collaborator_id) DO NOTHING;
 
-INSERT INTO tasks (title, description, status, priority, project_id, assignee_id)
-SELECT demo.title, demo.description, demo.status, demo.priority, p.id, c.id
+INSERT INTO tasks (title, description, status, priority, project_id, assignee_id, planned_start_date, due_date)
+SELECT demo.title, demo.description, demo.status, demo.priority, p.id, c.id,
+       CURRENT_DATE + CASE demo.status WHEN 'COMPLETED' THEN -5 WHEN 'IN_PROGRESS' THEN -2 ELSE 1 END,
+       CURRENT_DATE + CASE demo.status WHEN 'COMPLETED' THEN -3 WHEN 'IN_PROGRESS' THEN 2 ELSE 5 END
 FROM (VALUES
     ('Review resource permissions', 'Compare OWNER, CONTRIBUTOR and VIEWER access.', 'IN_PROGRESS', 'HIGH', 'owner@demo.example'),
     ('Prepare interview walkthrough', 'Create and edit a task, then run the document API demonstration.', 'PENDING', 'MEDIUM', 'contributor@demo.example'),

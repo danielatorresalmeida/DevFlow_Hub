@@ -3,11 +3,13 @@ package com.devflowhub.backend.controller;
 import com.devflowhub.backend.entity.Task;
 import com.devflowhub.backend.service.TaskService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -45,6 +47,13 @@ public class TaskController {
     @PutMapping("/{id}")
     public ResponseEntity<Task> update(@PathVariable Long id, @Valid @RequestBody Task task) {
         return ResponseEntity.ok(taskService.update(id, task));
+    }
+
+    public record TaskStatusRequest(@NotBlank String status) {}
+
+    @PatchMapping("/{id}/status")
+    public Task changeStatus(@PathVariable Long id, @Valid @RequestBody TaskStatusRequest request) {
+        return taskService.changeStatus(id, request.status());
     }
 
     @DeleteMapping("/{id}")
