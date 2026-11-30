@@ -20,6 +20,7 @@ import java.util.List;
 
 /** Explicit local API allowlist; not suitable for public hosting without further gates. */
 final class DemoLocalHttpFilter extends OncePerRequestFilter {
+    private static final long MAX_BODY_BYTES = 32 * 1024;
     private final DemoSessionAccess sessions;
     private final DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
 
@@ -31,12 +32,15 @@ final class DemoLocalHttpFilter extends OncePerRequestFilter {
         response.setHeader("Cache-Control", "no-store");
         String path = request.getServletPath();
         String method = request.getMethod();
-        if ("POST".equals(method) && "/api/demo/session".equals(path)) {
-            chain.doFilter(synchronous(request), response);
+        boolean allocate = "POST".equals(method) && "/api/demo/session".equals(path);
+        boolean end = "POST".equals(method) && "/api/demo/session/end".equals(path);
+        if (!allocate && !end && !allowed(method, path)) {
+            reject(response, 403, "Operation is unavailable in the demo.");
             return;
         }
-        if (!allowed(method, path)) {
-            reject(response, 403, "Operation is unavailable in the demo.");
+        if (!validateBody(request, response, allocate || end)) return;
+        if (allocate) {
+            chain.doFilter(synchronous(request), response);
             return;
         }
         String token;
@@ -51,7 +55,12 @@ final class DemoLocalHttpFilter extends OncePerRequestFilter {
             return;
         }
         try {
-            sessions.inAuthenticatedSession(token, (jwt, visitor) -> {
+            if (end) {
+                sessions.endSession(token);
+                response.setStatus(204);
+                return;
+            }
+            sessions.inHttpSession(token, !"GET".equals(method), (jwt, visitor) -> {
                 var security = SecurityContextHolder.createEmptyContext();
                 security.setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
                 SecurityContextHolder.setContext(security);
@@ -66,6 +75,8 @@ final class DemoLocalHttpFilter extends OncePerRequestFilter {
                     SecurityContextHolder.clearContext();
                 }
             });
+        } catch (DemoSessionAccess.BudgetExceeded failure) {
+            if (!response.isCommitted()) reject(response, 429, "Demo session request limit reached.");
         } catch (JwtException | DemoRoutingDataSource.LeaseUnavailable failure) {
             if (!response.isCommitted()) reject(response, 401, "Authentication is required.");
         } catch (UncheckedIOException failure) {
@@ -73,6 +84,36 @@ final class DemoLocalHttpFilter extends OncePerRequestFilter {
         } catch (DispatchFailure failure) {
             throw (ServletException) failure.getCause();
         }
+    }
+
+    // Local HTTP/1.1 validation only: reject unknown-length transfer encodings
+    // and non-JSON bodies rather than buffering unbounded user content.
+    private static boolean validateBody(HttpServletRequest request, HttpServletResponse response,
+                                        boolean bodyless) throws IOException {
+        if (request.getHeader("Transfer-Encoding") != null) {
+            reject(response, 411, "A fixed request content length is required.");
+            return false;
+        }
+        long length = request.getContentLengthLong();
+        if (length > MAX_BODY_BYTES) {
+            reject(response, 413, "Demo request body is too large.");
+            return false;
+        }
+        if (length > 0) {
+            if (bodyless || "GET".equals(request.getMethod()) || "DELETE".equals(request.getMethod())) {
+                reject(response, 400, "A request body is not permitted.");
+                return false;
+            }
+            try {
+                var type = org.springframework.http.MediaType.parseMediaType(request.getContentType());
+                if (org.springframework.http.MediaType.APPLICATION_JSON.includes(type)) return true;
+            } catch (IllegalArgumentException ignored) {
+                // Missing or malformed media type is rejected below.
+            }
+            reject(response, 415, "Only JSON request bodies are supported.");
+            return false;
+        }
+        return true;
     }
 
     private static boolean allowed(String method, String path) {
