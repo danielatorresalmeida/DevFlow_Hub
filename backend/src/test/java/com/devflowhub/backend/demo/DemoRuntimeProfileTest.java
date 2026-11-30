@@ -153,8 +153,12 @@ class DemoRuntimeProfileTest {
             awaitReady(registry, DemoLeaseRegistry.Slot.A);
             var next = request(port, "POST", "/api/demo/session", null, null, true);
             assertThat(next.statusCode()).isEqualTo(200);
-            assertThat(request(port, "GET", "/api/tasks", token(next.body()), null, false).body())
-                    .contains("Review release checklist", "REVIEW");
+            String nextToken = token(next.body());
+            Long nextTask = sessions.inSession(nextToken, visitor -> jdbc.queryForObject(
+                    "SELECT id FROM tasks WHERE title='Review release checklist'", Long.class));
+            var restored = request(port, "GET", "/api/tasks/" + nextTask, nextToken, null, false);
+            assertThat(restored.statusCode()).isEqualTo(200);
+            assertThat(restored.body()).contains("Review release checklist", "REVIEW");
             assertThat(request(port, "GET", "/api/projects", a, null, false).statusCode()).isEqualTo(401);
         }
     }
