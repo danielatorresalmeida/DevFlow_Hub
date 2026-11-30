@@ -344,7 +344,7 @@ export function TaskDetailPage() {
     }
 
     const confirmed = window.confirm(
-      `Delete task #${task.id}? This action cannot be undone.`,
+      translate('Delete task #{id}? This action cannot be undone.', { id: task.id }),
     )
 
     if (!confirmed) {
@@ -476,7 +476,7 @@ export function TaskDetailPage() {
     }
 
     const confirmed = window.confirm(
-      'Complete this task? A completed task cannot restart its timer.',
+      translate('Complete this task? A completed task cannot restart its timer.'),
     )
 
     if (!confirmed) {
@@ -534,8 +534,7 @@ export function TaskDetailPage() {
             >
               <h2>{translate("Task not found")}</h2>
               <p>
-                The requested task does not exist or is no
-                longer available.
+                {translate("The requested task does not exist or is no longer available.")}
               </p>
             </section>
           )}
@@ -573,8 +572,7 @@ export function TaskDetailPage() {
                       {translate("Task management")}
                     </p>
                     <p>
-                      Edit the task or remove it from the
-                      workspace.
+                      {translate("Edit the task or remove it from the workspace.")}
                     </p>
                   </div>
 
@@ -626,7 +624,7 @@ export function TaskDetailPage() {
                   <header className="task-detail-heading">
                     <div>
                       <span className="task-reference">
-                        Task #{task.id}
+                        {translate("Task #")}{task.id}
                       </span>
 
                       <h2>{task.title}</h2>
@@ -751,15 +749,13 @@ export function TaskDetailPage() {
                       </div>
 
                       <p>
-                        Start, pause or complete the current
-                        task.
+                        {translate("Start, pause or complete the current task.")}
                       </p>
                     </div>
 
                     {task.status === 'COMPLETED' ? (
                       <p className="task-completed-message">
-                        This task is completed and its timer
-                        cannot be restarted.
+                        {translate("This task is completed and its timer cannot be restarted.")}
                       </p>
                     ) : (
                       <div className="task-action-buttons">
