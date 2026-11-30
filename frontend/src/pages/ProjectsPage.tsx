@@ -62,7 +62,7 @@ export function ProjectsPage() {
     useState(false)
 
   const [operationMessage, setOperationMessage] =
-    useState<string | null>(null)
+    useState<{ id: number } | null>(null)
 
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] =
@@ -217,9 +217,7 @@ export function ProjectsPage() {
       ...current,
     ])
     setIsCreateOpen(false)
-    setOperationMessage(
-      translate('Project #{id} was created.', { id: project.id }),
-    )
+    setOperationMessage({ id: project.id })
   }
 
   return (
@@ -269,7 +267,7 @@ export function ProjectsPage() {
 
           {operationMessage && (
             <p className="task-action-message task-action-message--success">
-              {operationMessage}
+              {translate('Project #{id} was created.', { id: operationMessage.id })}
             </p>
           )}
           {isLoading && (
