@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: guarded fixture, database-level tests, internal lease/JDBC and Spring data-source routing prototypes and lease-bound JWT authentication components implemented; no public endpoint, runtime provisioning, reset or deployment implemented.
+Status: guarded fixture, database-level tests, internal routing/JWT components and transactional reset prototype implemented; no public endpoint, automatic reset scheduling or deployment implemented.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -73,6 +73,18 @@ This increment implements `DemoSessionTokens` and `DemoSessionAccess` as interna
 Unit tests exercise signing, exact expiry, issuer/key mismatch, modified signature and rejection of ordinary tokens. A focused PostgreSQL test checks independent authenticated visitor sessions, bounded capacity, database selection, signed subject mismatch and revoked lease rejection.
 
 This is not yet a running demo profile or HTTP login endpoint. The codec must receive a genuinely distinct secret/issuer from protected configuration when wired. Normal Spring Boot security, controllers and data source remain unchanged. Actual maintenance/reset verification, connection/resource lifetime enforcement, request filters, startup configuration and public rate limits must be implemented and tested before exposure. Latest CI pending.
+
+## Transactional reset of disposable slots
+
+[Run 223](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46506383349) at `804ded8` passed all four jobs, including the authenticated-session PostgreSQL proof.
+
+The reset increment extracts the canonical fixture into `backend/src/main/resources/demo/public-demo-fixture.sql`. The original guarded public provisioning script includes that body and creates a protected, per-database random identity in `devflow_demo_control.slot_identity`; the normal academic/local fixture remains unchanged. The application role receives no access to the control schema. Existing public proof databases without the marker are not migrated implicitly.
+
+`DemoSlotReset` is an internal maintenance component, not a bean or scheduler. It reserves a reset ticket only for a quarantined or fully drained slot. A distinct reset role must match the database name, current/session role and externally configured provisioning marker. The reset locks only the explicitly enumerated eight tables, rejects unexpected attachment metadata/cleanup state, uses TRUNCATE CONTINUE IDENTITY RESTRICT (no cascade or sequence reset), then restores and verifies the canonical fixture inside the same transaction. A failure rolls back and quarantines the slot; it becomes READY only after a successful commit and connection closure. A failure after commit but before successful close also quarantines it. Sequences may advance on failed inserts, which is acceptable; lease generations, not numeric IDs, invalidate old tokens.
+
+The disposable CI script provisions distinct maintenance identities with explicit SELECT/INSERT/TRUNCATE grants on the fixture tables, sequence usage and read-only access to the protected marker. A focused PostgreSQL test checks incorrect marker refusal without data loss, restoration of changed/created/deleted content, unchanged other slot, active/in-flight reset refusal, stale lease rejection, quarantine for unexpected attachment metadata and application-role marker denial. It runs after the other proofs so reset cannot invalidate their canaries. Latest CI pending.
+
+Before wiring this into a public deployment, enforce single-instance/exclusive maintenance ownership, connection lifetime and pool shutdown/draining, verify separate deployment/cluster permissions and storage state, add bounded retry/scheduling and operational failure tests, and integrate the Spring Boot profile and HTTP security chain. No scheduler currently invokes the reset automatically; no real user databases are touched. This increment does not publish a public endpoint.
 
 ## Acceptance tests before any public deployment
 
