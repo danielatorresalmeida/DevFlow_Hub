@@ -47,3 +47,7 @@ export function uploadAttachment(id: number, file: File, session: AuthSession) {
   form.append('file', file)
   return apiRequest<AttachmentMetadata>(`/api/documents/${id}/attachments`, { method: 'POST', body: form }, session)
 }
+
+export function deleteAttachment(id: number, session: AuthSession) {
+  return apiRequest<void>(`/api/attachments/${id}`, { method: 'DELETE' }, session)
+}
