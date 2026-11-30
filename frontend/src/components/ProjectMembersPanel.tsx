@@ -424,7 +424,7 @@ export function ProjectMembersPanel({
 
         <span className="project-member-count">
           {members.length}{' '}
-          {members.length === 1 ? 'member' : 'members'}
+          {translate(members.length === 1 ? 'member' : 'members')}
         </span>
       </div>
 
