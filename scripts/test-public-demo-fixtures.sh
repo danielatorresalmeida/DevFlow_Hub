@@ -138,5 +138,6 @@ echo "Public demo seed, refusal, fixture integrity, database grants and independ
   export DEVFLOW_TEST_SLOT_A_MARKER="$(cat "$tmp/marker-a")"
   export DEVFLOW_TEST_SLOT_B_MARKER="$(cat "$tmp/marker-b")"
   bash ./mvnw --batch-mode -Dtest=DemoSlotResetTest test
+  bash ./mvnw --batch-mode -Dtest=DemoRuntimeProfileTest test
 )
 
