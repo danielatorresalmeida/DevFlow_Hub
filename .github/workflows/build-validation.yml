@@ -452,9 +452,9 @@ jobs:
           mkdir -p "$QA_OUTPUT"
           java -jar backend/target/devflow-hub.jar > "$RUNNER_TEMP/qa-api.log" 2>&1 &
           api_pid=$!
-          (cd frontend && exec npm run preview -- --host 127.0.0.1 --port 4173 --strictPort) > "$RUNNER_TEMP/qa-web.log" 2>&1 &
+          (cd frontend && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort) > "$RUNNER_TEMP/qa-web.log" 2>&1 &
           web_pid=$!
-          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true; wait "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
           ready=false
           for i in {1..90}; do
             if ! kill -0 "$api_pid" "$web_pid" 2>/dev/null; then
