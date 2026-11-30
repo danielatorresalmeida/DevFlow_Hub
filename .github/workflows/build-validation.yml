@@ -294,7 +294,7 @@ jobs:
           # Quota is enforced even when inserts bypass the HTTP layer; rollback keeps fixtures isolated.
           subprocess.run(['psql', '-v', 'ON_ERROR_STOP=1'], input="""
           BEGIN;
-          DO $ DECLARE i integer; BEGIN
+          DO $$ DECLARE i integer; BEGIN
             FOR i IN 1..20 LOOP
               INSERT INTO attachments (document_id, original_filename, storage_key, content_type, size_bytes)
               VALUES (""" + str(did) + """, 'quota.txt', 'upload-' || gen_random_uuid(), 'text/plain', 1);
@@ -305,7 +305,7 @@ jobs:
               RAISE EXCEPTION 'Quota was not enforced';
             EXCEPTION WHEN check_violation THEN NULL;
             END;
-          END $;
+          END $$;
           ROLLBACK;
           """, text=True, check=True)
           print('PostgreSQL attachment quota check passed.')
