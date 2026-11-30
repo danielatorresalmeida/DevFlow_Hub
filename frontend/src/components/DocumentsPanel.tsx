@@ -220,7 +220,7 @@ function DocumentWorkspace({ kind, parentId, projectId, standaloneAssigneeId, pr
     <section className="workspace-documents" aria-labelledby={headingId} aria-busy={busy}>
       <div className="document-heading">
         <div><p className="eyebrow">{translate("Knowledge workspace")}</p><h2 id={headingId}>{translate("Documents")}</h2>
-          <p>{translate('Keep notes, decisions and reference material with this {kind}.', { kind: translate(kind === 'projects' ? 'project' : 'task') })}</p></div>
+          <p>{translate(kind === 'projects' ? 'Keep notes, decisions and reference material with this project.' : 'Keep notes, decisions and reference material with this task.')}</p></div>
         {canCreate && documents !== null && !loadError &&
           <button type="button" className="task-action-button task-action-button--primary" disabled={busy || editor !== null} onClick={() => startEditor()}>{translate("New document")}</button>}
       </div>
