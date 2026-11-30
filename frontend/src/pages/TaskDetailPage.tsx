@@ -695,7 +695,7 @@ export function TaskDetailPage() {
                       <dt>{translate("Project")}</dt>
                       <dd>
                         {task.projectId === null ? (
-                          projectName
+                          translate('No project')
                         ) : (
                           <Link
                             className="task-relation-link"
