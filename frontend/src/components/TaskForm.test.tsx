@@ -144,6 +144,8 @@ describe('TaskForm', () => {
           priority: 'MEDIUM',
           projectId: null,
           assigneeId: 1,
+          plannedStartDate: null,
+          dueDate: null,
         },
         session,
       )
