@@ -156,7 +156,7 @@ export function CalendarPage() {
                 return <div key={key} style={{ gridColumn: column + 1, gridRow: `1 / ${lanes + 3}` }}
                   className={`calendar-day${view === 'month' && date.getMonth() !== anchor.getMonth() ? ' calendar-day--outside' : ''}${key === selected ? ' calendar-day--selected' : ''}${column >= 5 ? ' calendar-day--weekend' : ''}${rangeStart && rangeFinish && key >= rangeStart && key <= rangeFinish ? ' calendar-day--range' : ''}`}>
                   <button type="button" className="calendar-day-number"
-                    aria-label={translate("{date}, {count} tasks", { date: fullDate().format(date), count })}
+                    aria-label={translate(count === 1 ? "{date}, {count} task" : "{date}, {count} tasks", { date: fullDate().format(date), count })}
                     aria-pressed={key === selected} aria-current={key === today ? 'date' : undefined}
                     onClick={() => selectDay(key)}>{date.getDate()}</button>
                 </div>
