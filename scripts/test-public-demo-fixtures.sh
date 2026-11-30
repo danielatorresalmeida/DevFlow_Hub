@@ -104,3 +104,14 @@ for slot in a b; do
   [[ "$result" == "slot-$slot-only" ]]
 done
 echo "Public demo seed, refusal, fixture integrity, database grants and independent writes passed."
+
+# Exercise the internal Java router against these same real PostgreSQL roles.
+# Credentials remain scoped to this process; never print them.
+(
+  cd "$root/backend"
+  DEVFLOW_TEST_PUBLIC_DEMO=true \\
+    DEVFLOW_TEST_SLOT_A_PASSWORD="$(cat "$tmp/a")" \\
+    DEVFLOW_TEST_SLOT_B_PASSWORD="$(cat "$tmp/b")" \\
+    bash ./mvnw --batch-mode -Dtest=DemoPostgresRoutingTest test
+)
+
