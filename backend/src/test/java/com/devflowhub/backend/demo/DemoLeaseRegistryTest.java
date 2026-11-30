@@ -65,7 +65,9 @@ class DemoLeaseRegistryTest {
         var replacement = registry.allocate().orElseThrow();
         assertThat(replacement.generation()).isNotEqualTo(lease.generation());
         assertThat(registry.acquire(lease)).isEmpty();
-        assertThat(registry.acquire(replacement)).isPresent();
+        try (var permit = registry.acquire(replacement).orElseThrow()) {
+            assertThat(permit.slot()).isEqualTo(A);
+        }
     }
 
     @Test
