@@ -17,6 +17,8 @@ export interface Task {
   priority: TaskPriority
   projectId: number | null
   assigneeId: number | null
+  plannedStartDate?: string | null
+  dueDate?: string | null
   totalTimeSeconds: number
   timerActive: boolean
   timerStartedAt: string | null
@@ -31,6 +33,8 @@ export interface TaskInput {
   priority: TaskPriority
   projectId: number | null
   assigneeId: number | null
+  plannedStartDate?: string | null
+  dueDate?: string | null
 }
 
 export interface TaskListItem extends Task {
