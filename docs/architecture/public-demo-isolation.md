@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: guarded fixture, internal routing/JWT, transactional reset, scheduled maintenance, opt-in local HTTP validation, request budgets and explicit session exit implemented; no hosted public endpoint or deployment. Current revision pending CI.
+Status: guarded fixture, internal routing/JWT, transactional reset, scheduled maintenance, local HTTP validation, request budgets, explicit exit and opt-in visitor frontend implemented; no hosted deployment. Current revision pending CI.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -123,6 +123,16 @@ The local HTTP boundary rejects transfer-encoded requests (411), declared bodies
 POST /api/demo/session/end requires the verified demo Bearer token and an empty body. It verifies the visitor inside the routed database and revokes that exact lease while holding its scope, then responds 204. Ending a session does not spend the request budget. Subsequent requests with the old token are rejected; the slot remains unavailable until in-flight permits are released and scheduled restoration succeeds. There is no shared logout state across slots.
 
 Unit tests exercise separate request/write counters, fresh generations, HTTP body policy, quota-to-429 mapping and exit. The real Boot HTTP test uses a lowered mutation budget to verify a second write in A returns 429 while B can still write; it also checks oversized-body rejection, unauthenticated/invalid exit, explicit exit, old token rejection and restored task status after reallocation. All current test results remain pending CI. No public hosting, ordinary database changes, frontend changes or automatic merge.
+
+## Opt-in visitor frontend
+
+[Run 257](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46513918700) at `9da1e5b` passed all four jobs, including the local HTTP integration, budget and exit tests.
+
+The visitor UI is enabled only by `VITE_DEMO_MODE=true` when running or building the frontend. It requires the separately enabled local backend validation profile and same-origin API proxy. The regular login form and session storage remain the default. Demo mode replaces the login form with a guest entry, explicitly warns against entering personal data, and calls the allocation endpoint with the required confirmation header. The existing session provider handles expiry and the normal protected routes; demo sessionStorage uses a separate key.
+
+The shared workspace header displays a theme-aware remaining-time notice and an explicit End demo action, which calls the server before clearing local authentication. Failed exit requests can be retried; expiry remains the server-side fallback. Attachment transfer controls are hidden in demo mode, while document text editing still uses the existing permissions. New interface and local HTTP error messages have PT-PT and EN-GB translations. Seeded content remains fictional English text, not translated domain data.
+
+Frontend tests cover ordinary login by default, guest entry/capacity feedback, session storage separation and explicit server-side exit. The current candidate still requires CI verification and a dedicated browser journey through the real local demo frontend/backend, including mobile layout, language switching, theme, expiry, two independent browser contexts and actual screenshots. Public ingress/resource safeguards, hosting review and portfolio publication remain unresolved. No hosted service or local user database has been changed.
 
 ## Acceptance tests before any public deployment
 
