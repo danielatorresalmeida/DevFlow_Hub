@@ -79,6 +79,15 @@ final class DemoSlotReset {
                         throw new SQLException("Another demo reset transaction is active");
                     }
                 }
+                // The runtime's physical connections hold shared session locks.
+                // This exclusive transaction lock prevents restoration until all
+                // cooperating physical connections from earlier work have closed.
+                try (var statement = connection.createStatement();
+                     var rows = statement.executeQuery("SELECT pg_try_advisory_xact_lock(483917605)")) {
+                    if (!rows.next() || !rows.getBoolean(1)) {
+                        throw new SQLException("Demo slot still has fenced database connections");
+                    }
+                }
                 try (var statement = connection.createStatement()) {
                     statement.execute("LOCK TABLE " + TABLES + " IN ACCESS EXCLUSIVE MODE");
                     // Unexpected attachment state must be investigated, not silently discarded.
