@@ -5,6 +5,9 @@ import { Link } from 'react-router'
 import {
   ApiClientError,
 } from '../api/apiClient'
+import { getTasks } from '../api/tasksApi'
+import type { Task } from '../types/task'
+import { dateKey, isOverdue } from '../utils/calendar'
 import { getDashboardSummary } from '../api/dashboardApi'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/AppHeader'
@@ -133,6 +136,7 @@ export function DashboardPage() {
   const [summary, setSummary] =
     useState<DashboardSummary | null>(null)
 
+  const [deadlineTasks, setDeadlineTasks] = useState<Task[] | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] =
     useState<string | null>(null)
@@ -151,6 +155,10 @@ export function DashboardPage() {
       setIsLoading(true)
       setErrorMessage(null)
       setSummary(null)
+      setDeadlineTasks(null)
+      void getTasks(currentSession, controller.signal).then(tasks => {
+        if (!controller.signal.aborted) setDeadlineTasks(tasks)
+      }).catch(() => { /* Preserve dashboard summary if deadline request fails. */ })
 
       try {
         const response = await getDashboardSummary(
@@ -195,6 +203,9 @@ export function DashboardPage() {
   }
 
   const { collaborator } = session
+  const today = dateKey(new Date())
+  const dueTasks = (deadlineTasks ?? []).filter(task => task.status !== 'COMPLETED' && task.dueDate).sort((a,b) => a.dueDate!.localeCompare(b.dueDate!) || a.id-b.id)
+  const overdueCount = dueTasks.filter(task => isOverdue(task, today)).length
 
 
   function handleRetry() {
@@ -349,13 +360,21 @@ export function DashboardPage() {
                   <div className="dashboard-section-heading">
                     <div>
                       <p className="eyebrow">{translate("Deadlines")}</p>
-                      <h2 id="upcoming-projects-heading">
-                        {translate("Upcoming projects")}
-                      </h2>
+                      <h2 id="upcoming-projects-heading">{translate("Upcoming task deadlines")}</h2>
                     </div>
-                    <Link className="workspace-item-link" to="/projects">{translate("View all projects")}</Link>
+                    <Link className="workspace-item-link" to="/calendar">{translate("Calendar")}</Link>
                   </div>
 
+                  {deadlineTasks === null ? <p className="dashboard-empty-state">{translate("Task deadlines unavailable.")}</p> : <>
+                    <p className="workspace-deadline-count">{translate("Overdue")} · <strong>{overdueCount}</strong></p>
+                    {dueTasks.length === 0 ? <p className="dashboard-empty-state">{translate("No upcoming task deadlines.")}</p> : <ul className="dashboard-list">
+                      {dueTasks.slice(0, 5).map(task => <li className="dashboard-list-item" key={task.id}>
+                        <div className="dashboard-list-main"><Link className="workspace-item-link" to={`/tasks/${task.id}`}>{task.title}</Link><span>{formatStatus(task.status)}</span></div>
+                        <div className="dashboard-list-meta"><time dateTime={task.dueDate!}>{translate("Due {date}", { date: formatDate(task.dueDate!) })}</time>{isOverdue(task,today) && <span className="deadline-overdue">{translate("Overdue")}</span>}</div>
+                      </li>)}
+                    </ul>}
+                  </>}
+                  <h3 className="workspace-project-deadlines-heading">{translate("Upcoming projects")}</h3>
                   {summary.upcomingProjects.length === 0 ? (
                     <p className="dashboard-empty-state">
                       {translate("No upcoming project deadlines.")}
