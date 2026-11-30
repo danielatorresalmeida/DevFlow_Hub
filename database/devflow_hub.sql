@@ -374,5 +374,69 @@ CREATE INDEX IF NOT EXISTS
         status
     );
 
+
+-- 7. Managed attachment lifecycle (only server-generated upload keys).
+-- Queue rows are committed with metadata deletion, including FK cascades.
+CREATE TABLE IF NOT EXISTS attachment_cleanup_queue (
+    storage_key VARCHAR(500) PRIMARY KEY,
+    size_bytes BIGINT NOT NULL CHECK (size_bytes >= 0),
+    queued_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE OR REPLACE FUNCTION queue_managed_attachment_cleanup()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+    IF OLD.storage_key ~ '^upload-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} see demo_seed.sql (devflow_demo database only).
+COMMIT;
+ THEN
+        INSERT INTO attachment_cleanup_queue (storage_key, size_bytes)
+        VALUES (OLD.storage_key, OLD.size_bytes)
+        ON CONFLICT (storage_key) DO NOTHING;
+    END IF;
+    RETURN OLD;
+END $;
+
+DROP TRIGGER IF EXISTS trg_attachment_cleanup ON attachments;
+CREATE TRIGGER trg_attachment_cleanup AFTER DELETE ON attachments
+FOR EACH ROW EXECUTE FUNCTION queue_managed_attachment_cleanup();
+
+-- Serialize managed uploads across this database, including concurrent requests.
+-- Limits include pending cleanup bytes globally so failed cleanup cannot free quota.
+CREATE OR REPLACE FUNCTION enforce_managed_attachment_quota()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+    IF NEW.storage_key !~ '^upload-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} see demo_seed.sql (devflow_demo database only).
+COMMIT;
+ THEN
+        RETURN NEW;
+    END IF;
+    PERFORM pg_advisory_xact_lock(483917602);
+    IF NEW.size_bytes <= 0 OR NEW.size_bytes > 10485760 THEN
+        RAISE EXCEPTION 'Attachment file size limit exceeded' USING ERRCODE = '23514';
+    END IF;
+    IF (SELECT count(*) FROM attachments WHERE document_id = NEW.document_id
+        AND storage_key ~ '^upload-[0-9a-f-]{36} see demo_seed.sql (devflow_demo database only).
+COMMIT;
+) >= 20
+       OR (SELECT COALESCE(sum(size_bytes), 0) FROM attachments WHERE document_id = NEW.document_id
+           AND storage_key ~ '^upload-[0-9a-f-]{36} see demo_seed.sql (devflow_demo database only).
+COMMIT;
+) + NEW.size_bytes > 52428800 THEN
+        RAISE EXCEPTION 'Document attachment quota exceeded' USING ERRCODE = '23514';
+    END IF;
+    IF (SELECT COALESCE(sum(size_bytes), 0) FROM attachments WHERE storage_key ~ '^upload-[0-9a-f-]{36} see demo_seed.sql (devflow_demo database only).
+COMMIT;
+)
+       + (SELECT COALESCE(sum(size_bytes), 0) FROM attachment_cleanup_queue)
+       + NEW.size_bytes > 262144000 THEN
+        RAISE EXCEPTION 'Workspace attachment quota exceeded' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END $;
+
+DROP TRIGGER IF EXISTS trg_attachment_quota ON attachments;
+CREATE TRIGGER trg_attachment_quota BEFORE INSERT ON attachments
+FOR EACH ROW EXECUTE FUNCTION enforce_managed_attachment_quota();
+
 -- Demo data is opt-in: see demo_seed.sql (devflow_demo database only).
 COMMIT;
