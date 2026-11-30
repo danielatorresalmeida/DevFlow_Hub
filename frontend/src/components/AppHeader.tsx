@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from 'react-router'
+import { ThemeSelector } from './ThemeSelector'
 import { useAuth } from '../auth/useAuth'
 
 interface AppHeaderProps {
@@ -43,6 +44,7 @@ export function AppHeader({ title, description }: AppHeaderProps) {
           ))}
         </nav>
         <div className="app-header-account">
+          <ThemeSelector />
           <span className="workspace-avatar" aria-hidden="true">{initials}</span>
           <details className="workspace-account">
             <summary>{collaborator.name}</summary>
