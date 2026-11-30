@@ -71,6 +71,7 @@ export function ProjectsPage() {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [sort, setSort] = useState('name')
+  const [view, setView] = useState<'cards' | 'list'>('cards')
   const [visibleTasks, setVisibleTasks] = useState<Task[] | null>(null)
 
   useEffect(() => {
@@ -234,14 +235,6 @@ export function ProjectsPage() {
         >
           {!isLoading && !errorMessage && (
             <div className="task-management-toolbar">
-              <div>
-                <p className="eyebrow">
-                  {translate("Project management")}
-                </p>
-                <p>
-                  {translate("Create a project and become its owner and initial manager.")}
-                </p>
-              </div>
 
               <button
                 className="task-action-button task-action-button--primary"
@@ -342,7 +335,10 @@ export function ProjectsPage() {
                   </label>
                   <button type="button" className="secondary-button" onClick={clearFilters}>{translate("Clear filters")}</button>
                 </div>
-                <div className="projects-summary">
+                <div className="workspace-view-toolbar"><div className="workspace-view-toggle" role="group" aria-label={translate("Project view")}>
+                  <button type="button" aria-pressed={view === "cards"} onClick={() => setView("cards")}>{translate("Cards")}</button>
+                  <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>{translate("List")}</button>
+                </div>
                   <p role="status">{translate("Showing {count} of {total} projects", { count: filteredProjects.length, total: projects.length })}</p>
                 </div>
                 {filteredProjects.length === 0 && (
@@ -351,7 +347,14 @@ export function ProjectsPage() {
                     <p>{translate("Try a different search or clear the filters.")}</p>
                   </section>
                 )}
-                <div className="projects-grid">
+                {view === 'list' ? <div className="project-list-scroll"><table className="project-list-table">
+                  <thead><tr>{['Name','Status','Manager','End date','Task workflow'].map(label => <th key={label} scope="col">{translate(label)}</th>)}</tr></thead>
+                  <tbody>{filteredProjects.map(project => {
+                    const progress = taskProgress.get(project.id)
+                    return <tr key={project.id}><td><Link className="workspace-item-link" to={`/projects/${project.id}`}>{project.name}</Link></td>
+                      <td><span className={getStatusClassName(project.status)}>{formatStatus(project.status)}</span></td><td>{project.managerName}</td><td>{formatDate(project.endDate)}</td>
+                      <td>{visibleTasks === null ? translate("Task progress unavailable") : !progress?.total ? translate("No visible tasks") : <div className="project-progress"><span>{progress.completed}/{progress.total}</span><progress value={progress.completed} max={progress.total} aria-label={translate("Task completion for {name}", { name: project.name })} /></div>}</td></tr>
+                  })}</tbody></table></div> : <div className="projects-grid">
                   {filteredProjects.map((project) => {
                     const progress = taskProgress.get(project.id) ?? { total: 0, completed: 0 }
                     return (
@@ -430,7 +433,7 @@ export function ProjectsPage() {
                     </article>
                     )
                   })}
-                </div>
+                </div>}
               </>
             )}
         </div>
