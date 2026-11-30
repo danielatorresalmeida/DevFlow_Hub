@@ -377,7 +377,7 @@ export function DashboardPage() {
               <section className="workspace-directory" aria-label={translate("Organisation totals")}>
                 <p><strong>{translate("Organisation totals")}</strong> · {translate('Not limited to your projects')}</p>
                 <span>{translate("Collaborators")} <strong>{summary.collaboratorCount}</strong></span>
-                <span>{translate("Internal programs")} <strong>{summary.programCount}</strong> · {translate('Management UI planned')}</span>
+                <span>{translate("Internal programs")} <strong>{summary.programCount}</strong></span>
               </section>
             </>
           )}
