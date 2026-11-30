@@ -2576,3 +2576,12 @@ body:has(.form-drawer[open]) { overflow: hidden; }
   .form-drawer { border-left: 0; }
   .form-drawer .task-form-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.sidebar-compact-account { display: none; }
+.account-drawer-content { display: grid; gap: 14px; }
+.account-drawer-content h2 { margin: 0 0 10px; }
+.account-drawer-content .theme-selector { display: grid; gap: 6px; justify-items: start; }
+.account-drawer-content .theme-selector > span { display: inline; }
+@media (min-width: 1100px) {
+  .workspace-sidebar--collapsed .sidebar-compact-account { display: flex; align-items: center; justify-content: center; margin-top: auto; padding: 8px 0; }
+}
