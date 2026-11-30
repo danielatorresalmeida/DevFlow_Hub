@@ -17,6 +17,7 @@ import {
 } from '../api/tasksApi'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/AppHeader'
+import { DocumentsPanel } from '../components/DocumentsPanel'
 import { TaskForm } from '../components/TaskForm'
 import type { Collaborator } from '../types/collaborator'
 import type { Project } from '../types/project'
@@ -815,6 +816,8 @@ export function TaskDetailPage() {
                     )}
                   </section>
                 </section>
+                <DocumentsPanel kind="tasks" parentId={task.id} projectId={task.projectId}
+                  standaloneAssigneeId={task.assigneeId} session={session} />
               </>
             )}
         </div>
