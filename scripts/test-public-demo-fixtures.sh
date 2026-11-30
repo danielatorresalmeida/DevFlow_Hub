@@ -75,6 +75,24 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"role";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"role";
 SQL
   printf '%s' "$secret" > "$tmp/$slot"
+  # A separate maintenance identity receives only the permissions needed to
+  # restore this slot. The marker is never accessible to the application role.
+  reset_secret="$(openssl rand -hex 32)"
+  reset_role="devflow_public_reset_$slot"
+  "${psql_cmd[@]}" -d postgres -v role="$reset_role" -v secret="$reset_secret" -v db="$db" <<'SQL'
+CREATE ROLE :"role" LOGIN PASSWORD :'secret' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+GRANT CONNECT ON DATABASE :"db" TO :"role";
+SQL
+  "${psql_cmd[@]}" -d "$db" -v role="$reset_role" <<'SQL'
+GRANT USAGE ON SCHEMA public, devflow_demo_control TO :"role";
+GRANT SELECT ON devflow_demo_control.slot_identity TO :"role";
+GRANT SELECT, INSERT, TRUNCATE ON public.collaborators, public.projects, public.tasks,
+    public.internal_programs, public.documents, public.attachments, public.project_memberships,
+    public.attachment_cleanup_queue TO :"role";
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"role";
+SQL
+  printf '%s' "$reset_secret" > "$tmp/reset-$slot"
+  "${psql_cmd[@]}" -d "$db" -At -c 'SELECT marker FROM devflow_demo_control.slot_identity' > "$tmp/marker-$slot"
 done
 
 # Check both application identities against both database grants; administrator
@@ -113,5 +131,12 @@ echo "Public demo seed, refusal, fixture integrity, database grants and independ
   export DEVFLOW_TEST_SLOT_A_PASSWORD="$(cat "$tmp/a")"
   export DEVFLOW_TEST_SLOT_B_PASSWORD="$(cat "$tmp/b")"
   bash ./mvnw --batch-mode -Dtest=DemoPostgresRoutingTest,DemoSpringRoutingTest,DemoSessionAccessTest test
+
+  # Reset tests intentionally run last because they restore the fixture.
+  export DEVFLOW_TEST_SLOT_A_RESET_PASSWORD="$(cat "$tmp/reset-a")"
+  export DEVFLOW_TEST_SLOT_B_RESET_PASSWORD="$(cat "$tmp/reset-b")"
+  export DEVFLOW_TEST_SLOT_A_MARKER="$(cat "$tmp/marker-a")"
+  export DEVFLOW_TEST_SLOT_B_MARKER="$(cat "$tmp/marker-b")"
+  bash ./mvnw --batch-mode -Dtest=DemoSlotResetTest test
 )
 
