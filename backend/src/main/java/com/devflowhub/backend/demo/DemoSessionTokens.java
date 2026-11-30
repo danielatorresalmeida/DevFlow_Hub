@@ -33,6 +33,7 @@ final class DemoSessionTokens {
     private final NimbusJwtDecoder decoder;
 
     record Identity(DemoLeaseRegistry.Lease lease, long collaboratorId) {}
+    record Verified(Jwt jwt, Identity identity) {}
 
     DemoSessionTokens(SecretKey secret, String issuer, Clock clock) {
         this.clock = Objects.requireNonNull(clock);
@@ -71,6 +72,10 @@ final class DemoSessionTokens {
     }
 
     Identity decode(String token) {
+        return verify(token).identity();
+    }
+
+    Verified verify(String token) {
         if (token == null || token.isBlank()) throw new JwtException("Demo token required");
         Jwt jwt = decoder.decode(token);
         try {
@@ -88,7 +93,7 @@ final class DemoSessionTokens {
                     UUID.fromString(jwt.getId()),
                     UUID.fromString(jwt.getClaimAsString("demo_generation")),
                     jwt.getExpiresAt());
-            return new Identity(lease, subject);
+            return new Verified(jwt, new Identity(lease, subject));
         } catch (RuntimeException invalidClaims) {
             throw new JwtException("Invalid demo token claims", invalidClaims);
         }
