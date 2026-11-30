@@ -75,6 +75,9 @@ final class DemoLocalHttpFilter extends OncePerRequestFilter {
                     SecurityContextHolder.clearContext();
                 }
             });
+        } catch (DemoRoutingDataSource.LeaseBusy failure) {
+            response.setHeader("Retry-After", "1");
+            if (!response.isCommitted()) reject(response, 429, "Demo session is busy. Please try again.");
         } catch (DemoSessionAccess.BudgetExceeded failure) {
             if (!response.isCommitted()) reject(response, 429, "Demo session request limit reached.");
         } catch (JwtException | DemoRoutingDataSource.LeaseUnavailable failure) {
