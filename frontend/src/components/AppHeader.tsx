@@ -1,5 +1,6 @@
 import { translate, useLanguage } from '../i18n/language'
 import { useState } from 'react'
+import { FormDrawer } from './FormDrawer'
 import { NavLink, useNavigate } from 'react-router'
 import { LanguageSelector } from './LanguageSelector'
 import { ThemeSelector } from './ThemeSelector'
@@ -24,6 +25,7 @@ export function AppHeader({ title, description }: AppHeaderProps) {
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('devflow.sidebar.collapsed') === 'true' } catch { return false }
   })
+  const [preferencesOpen, setPreferencesOpen] = useState(false)
   function toggleSidebar() {
     const next = !collapsed
     setCollapsed(next)
@@ -80,7 +82,21 @@ export function AppHeader({ title, description }: AppHeaderProps) {
             navigate('/login', { replace: true })
           }}>{translate("Sign out")}</button>
         </div>
+        {collapsed && <button type="button" className="sidebar-compact-account secondary-button" aria-label={translate("Account and preferences")} title={translate("Account and preferences")} onClick={() => setPreferencesOpen(true)}>
+          <span className="workspace-avatar" aria-hidden="true">{initials}</span>
+        </button>}
       </div>
+      {preferencesOpen && <FormDrawer title={translate("Account and preferences")} onClose={() => setPreferencesOpen(false)}>
+        <div className="account-drawer-content">
+          <h2>{translate("Account and preferences")}</h2>
+          <strong>{collaborator.name}</strong>
+          <span>{collaborator.email}</span>
+          <span>{collaborator.role} · {collaborator.active ? translate("Active") : translate("Inactive")}</span>
+          <LanguageSelector />
+          <ThemeSelector />
+          <button className="secondary-button" type="button" onClick={() => { signOut(); navigate('/login', { replace: true }) }}>{translate("Sign out")}</button>
+        </div>
+      </FormDrawer>}
       <div className="workspace-page-heading">
         <p className="eyebrow">{translate('Workspace')} / {title}</p>
         <h1>{title}</h1>
