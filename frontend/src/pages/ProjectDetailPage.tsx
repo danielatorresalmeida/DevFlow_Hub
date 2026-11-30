@@ -141,12 +141,12 @@ export function ProjectDetailPage() {
     useState<ProjectMember[]>([])
 
   const [ownershipTransferNotice, setOwnershipTransferNotice] =
-    useState<string | null>(null)
+    useState<{ name: string } | null>(null)
 
   const [isEditing, setIsEditing] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [projectActionMessage, setProjectActionMessage] =
-    useState<string | null>(null)
+    useState<{ id: number } | null>(null)
   const [projectActionError, setProjectActionError] =
     useState<string | null>(null)
 
@@ -332,9 +332,7 @@ export function ProjectDetailPage() {
     )
     setIsEditing(false)
     setProjectActionError(null)
-    setProjectActionMessage(
-      translate('Project #{id} was updated.', { id: savedProject.id }),
-    )
+    setProjectActionMessage({ id: savedProject.id })
   }
 
   async function handleDeleteProject() {
@@ -411,9 +409,7 @@ export function ProjectDetailPage() {
       })
     ))
 
-    setOwnershipTransferNotice(
-      translate('Ownership was transferred to {name}. Your project role is now Manager.', { name: response.newOwner.collaboratorName }),
-    )
+    setOwnershipTransferNotice({ name: response.newOwner.collaboratorName })
   }
 
   return (
@@ -600,7 +596,7 @@ export function ProjectDetailPage() {
                     className="task-action-message task-action-message--success"
                     role="status"
                   >
-                    {projectActionMessage}
+                    {translate('Project #{id} was updated.', { id: projectActionMessage.id })}
                   </p>
                 )}
 
@@ -609,7 +605,7 @@ export function ProjectDetailPage() {
                     className="task-action-message task-action-message--error"
                     role="alert"
                   >
-                    {projectActionError}
+                    {translate(projectActionError)}
                   </p>
                 )}
 
@@ -618,7 +614,7 @@ export function ProjectDetailPage() {
                     className="project-member-message project-member-message--success"
                     role="status"
                   >
-                    {ownershipTransferNotice}
+                    {translate('Ownership was transferred to {name}. Your project role is now Manager.', { name: ownershipTransferNotice.name })}
                   </p>
                 )}
 
