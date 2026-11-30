@@ -332,7 +332,7 @@ export function ProjectDetailPage() {
     setIsEditing(false)
     setProjectActionError(null)
     setProjectActionMessage(
-      `Project #${savedProject.id} was updated.`,
+      translate('Project #{id} was updated.', { id: savedProject.id }),
     )
   }
 
@@ -342,7 +342,7 @@ export function ProjectDetailPage() {
     }
 
     const confirmed = window.confirm(
-      `Delete project "${project.name}"? Associated tasks will remain available without this project.`,
+      translate('Delete project "{name}"? Associated tasks will remain available without this project.', { name: project.name }),
     )
 
     if (!confirmed) {
@@ -411,7 +411,7 @@ export function ProjectDetailPage() {
     ))
 
     setOwnershipTransferNotice(
-      `Ownership was transferred to ${response.newOwner.collaboratorName}. Your project role is now Manager.`,
+      translate('Ownership was transferred to {name}. Your project role is now Manager.', { name: response.newOwner.collaboratorName }),
     )
   }
 
@@ -451,8 +451,7 @@ export function ProjectDetailPage() {
             >
               <h2>{translate("Project not found")}</h2>
               <p>
-                The requested project does not exist or is
-                no longer available.
+                {translate("The requested project does not exist or is no longer available.")}
               </p>
             </section>
           )}
@@ -488,7 +487,7 @@ export function ProjectDetailPage() {
                   <header className="project-detail-heading">
                     <div>
                       <span className="project-reference">
-                        Project #{project.id}
+                        {translate("Project #")}{project.id}
                       </span>
 
                       <h2>{project.name}</h2>
@@ -542,8 +541,7 @@ export function ProjectDetailPage() {
                         {translate("Project management")}
                       </p>
                       <p>
-                        Update the project information or remove
-                        it when it is no longer required.
+                        {translate("Update the project information or remove it when it is no longer required.")}
                       </p>
                     </div>
 
@@ -666,8 +664,7 @@ export function ProjectDetailPage() {
                     <section className="dashboard-state">
                       <h3>{translate("No associated tasks")}</h3>
                       <p>
-                        Tasks assigned to this project will
-                        appear here.
+                        {translate("Tasks assigned to this project will appear here.")}
                       </p>
                     </section>
                   )}
@@ -682,7 +679,7 @@ export function ProjectDetailPage() {
                           <header className="project-task-header">
                             <div>
                               <span className="task-reference">
-                                Task #{task.id}
+                                {translate("Task #")}{task.id}
                               </span>
 
                               <h3>{task.title}</h3>
