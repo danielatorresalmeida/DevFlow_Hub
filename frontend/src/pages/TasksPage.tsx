@@ -1,3 +1,4 @@
+import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiClientError } from '../api/apiClient'
@@ -14,22 +15,19 @@ import type { Collaborator } from '../types/collaborator'
 import type { Project } from '../types/project'
 import type { Task, TaskListItem, TaskStatus } from '../types/task'
 
-const dateTimeFormatter = new Intl.DateTimeFormat(
-  undefined,
-  {
+const dateTimeFormatter = () => new Intl.DateTimeFormat(getLanguage(), {
     dateStyle: 'medium',
     timeStyle: 'short',
-  },
-)
+  })
 
 function formatLabel(value: string): string {
-  return value
+  return translate(value
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function getStatusClassName(status: string): string {
@@ -46,16 +44,16 @@ function getPriorityClassName(priority: string): string {
 
 function formatDateTime(value: string | null): string {
   if (!value) {
-    return 'Not set'
+    return translate("Not set")
   }
 
   const date = new Date(value)
 
   if (Number.isNaN(date.getTime())) {
-    return 'Not set'
+    return translate("Not set")
   }
 
-  return dateTimeFormatter.format(date)
+  return dateTimeFormatter().format(date)
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -128,6 +126,7 @@ function createTaskListItem(
 const boardStatuses: TaskStatus[] = ['PENDING', 'IN_PROGRESS', 'REVIEW', 'COMPLETED']
 
 export function TasksPage() {
+  useLanguage()
   const { session } = useAuth()
 
   const [tasks, setTasks] = useState<TaskListItem[]>([])
@@ -264,7 +263,7 @@ export function TasksPage() {
         setErrorMessage(
           error instanceof Error
             ? error.message
-            : 'The tasks could not be loaded.',
+            : translate("The tasks could not be loaded."),
         )
       } finally {
         if (!controller.signal.aborted) {
@@ -336,7 +335,7 @@ export function TasksPage() {
         ? createTaskListItem(updated, projectNames, collaboratorNames) : item))
       setOperationMessage(`Task #${updated.id} moved to ${formatLabel(updated.status)}.`)
     } catch (error) {
-      setMoveError(error instanceof Error ? error.message : 'The task could not be moved.')
+      setMoveError(error instanceof Error ? error.message : translate("The task could not be moved."))
       if (error instanceof ApiClientError && (error.status === 403 || error.status === 404)) {
         setReloadVersion((current) => current + 1)
       }
@@ -370,8 +369,8 @@ export function TasksPage() {
     <main className="page workspace-tasks">
       <section className="card card--wide">
         <AppHeader
-          title="Tasks"
-          description="Review tasks, assignments, priorities and tracked time."
+          title={translate("Tasks")}
+          description={translate("Review tasks, assignments, priorities and tracked time.")}
         />
 
         <div
@@ -382,7 +381,7 @@ export function TasksPage() {
             <div className="task-management-toolbar">
               <div>
                 <p className="eyebrow">
-                  Task management
+                  {translate("Task management")}
                 </p>
                 <p>
                   Create personal tasks or assign work
@@ -399,8 +398,8 @@ export function TasksPage() {
                 }}
               >
                 {isCreateOpen
-                  ? 'Close form'
-                  : 'Create task'}
+                  ? translate("Close form")
+                  : translate("Create task")}
               </button>
             </div>
           )}
@@ -419,7 +418,7 @@ export function TasksPage() {
               />
             )}
 
-          {moveError && <p className="form-error" role="alert">{moveError}</p>}
+          {moveError && <p className="form-error" role="alert">{translate(moveError ?? '')}</p>}
           {operationMessage && (
             <p className="task-action-message task-action-message--success">
               {operationMessage}
@@ -428,9 +427,9 @@ export function TasksPage() {
 
           {isLoading && (
             <section className="dashboard-state">
-              <h2>Loading tasks</h2>
+              <h2>{translate("Loading tasks")}</h2>
               <p>
-                Retrieving tasks, projects and assignees.
+                {translate("Retrieving tasks, projects and assignees.")}
               </p>
             </section>
           )}
@@ -440,15 +439,15 @@ export function TasksPage() {
               className="dashboard-state dashboard-state--error"
               role="alert"
             >
-              <h2>Tasks unavailable</h2>
-              <p>{errorMessage}</p>
+              <h2>{translate("Tasks unavailable")}</h2>
+              <p>{translate(errorMessage ?? '')}</p>
 
               <button
                 className="secondary-button"
                 type="button"
                 onClick={handleRetry}
               >
-                Try again
+                {translate("Try again")}
               </button>
             </section>
           )}
@@ -457,7 +456,7 @@ export function TasksPage() {
             !errorMessage &&
             tasks.length === 0 && (
               <section className="dashboard-state">
-                <h2>No tasks found</h2>
+                <h2>{translate("No tasks found")}</h2>
                 <p>
                   Create the first task using the form
                   above.
@@ -470,32 +469,32 @@ export function TasksPage() {
             tasks.length > 0 && (
               <>
                 <div className="workspace-filter-bar">
-                  <label>Search tasks
-                    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title, project or assignee" />
+                  <label>{translate("Search tasks")}
+                    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={translate("Title, project or assignee")} />
                   </label>
-                  <label>Project
+                  <label>{translate("Project")}
                     <select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)}>
-                      <option value="all">All projects</option>
-                      <option value="personal">Standalone tasks</option>
+                      <option value="all">{translate("All projects")}</option>
+                      <option value="personal">{translate("Standalone tasks")}</option>
                       {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                     </select>
                   </label>
-                  <label>Priority
+                  <label>{translate("Priority")}
                     <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
-                      <option value="all">All priorities</option>
-                      <option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
+                      <option value="all">{translate("All priorities")}</option>
+                      <option value="HIGH">{translate("High")}</option><option value="MEDIUM">{translate("Medium")}</option><option value="LOW">{translate("Low")}</option>
                     </select>
                   </label>
                   <button type="button" className="secondary-button" onClick={() => {
                     setQuery(''); setProjectFilter('all'); setPriorityFilter('all')
-                  }}>Clear filters</button>
+                  }}>{translate("Clear filters")}</button>
                 </div>
                 <div className="workspace-view-toolbar">
-                  <div className="workspace-view-toggle" role="group" aria-label="Task view">
-                    <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>Board</button>
-                    <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
+                  <div className="workspace-view-toggle" role="group" aria-label={translate("Task view")}>
+                    <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>{translate("Board")}</button>
+                    <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>{translate("List")}</button>
                   </div>
-                  <p role="status">Showing {filteredTasks.length} of {tasks.length} tasks</p>
+                  <p role="status">{translate("Showing {count} of {total} tasks", { count: filteredTasks.length, total: tasks.length })}</p>
                 </div>
                 <div className="tasks-summary">
                   <p>
@@ -512,9 +511,9 @@ export function TasksPage() {
                   </p>
                 </div>
 
-                {filteredTasks.length === 0 && <section className="dashboard-state"><h2>No matching tasks</h2><p>Change or clear your filters.</p></section>}
+                {filteredTasks.length === 0 && <section className="dashboard-state"><h2>{translate("No matching tasks")}</h2><p>{translate("Change or clear your filters.")}</p></section>}
                 {view === 'board' ? (
-                  <div className="kanban-board" aria-label="Task board">
+                  <div className="kanban-board" aria-label={translate("Task board")}>
                     {boardStatuses.map((status) => {
                       const columnTasks = filteredTasks.filter((task) => task.status === status)
                       return (
@@ -530,7 +529,7 @@ export function TasksPage() {
                             setDraggedId(null)
                           }}>
                           <h2>{formatLabel(status)} <span>{columnTasks.length}</span></h2>
-                          {columnTasks.length === 0 && <p className="kanban-empty">No tasks</p>}
+                          {columnTasks.length === 0 && <p className="kanban-empty">{translate("No tasks")}</p>}
                           {columnTasks.map((task) => (
                             <article key={task.id} className="kanban-card" draggable={canMove(task) && movingId === null}
                               onDragStart={(event) => {
@@ -543,19 +542,19 @@ export function TasksPage() {
                               <Link className="workspace-item-link" to={`/tasks/${task.id}`}>{task.title}</Link>
                               <span className={getPriorityClassName(task.priority)}>{formatLabel(task.priority)}</span>
                               <p>{task.projectName} · {task.assigneeName}</p>
-                              <p>{task.timerActive ? 'Timer running · ' : ''}{formatDuration(getDisplayedTime(task, currentTime))}</p>
-                              {task.dueDate && <p>Due {task.dueDate}{isOverdue(task, dateKey(new Date())) ? ' · Overdue' : ''}</p>}
+                              <p>{task.timerActive ? translate("Timer running · ") : ''}{formatDuration(getDisplayedTime(task, currentTime))}</p>
+                              {task.dueDate && <p>{translate('Due {date}', { date: task.dueDate })}{isOverdue(task, dateKey(new Date())) ? ` · ${translate('Overdue')}` : ''}</p>}
                               {canMove(task) ? (
-                                <label className="kanban-move">Move to
-                                  <select aria-label={`Move ${task.title}`} value={task.status} disabled={movingId !== null}
+                                <label className="kanban-move">{translate("Move to")}
+                                  <select aria-label={translate("Move {title}", { title: task.title })} value={task.status} disabled={movingId !== null}
                                     onChange={(event) => void moveTask(task, event.target.value as TaskStatus)}>
                                     {boardStatuses.map((option) => <option key={option} value={option}>{formatLabel(option)}</option>)}
                                   </select>
                                 </label>
                               ) : (
-                                <small>{task.timerActive ? 'Pause timer before moving' : 'Read-only or access not confirmed'}</small>
+                                <small>{task.timerActive ? translate("Pause timer before moving") : translate("Read-only or access not confirmed")}</small>
                               )}
-                              {movingId === task.id && <small role="status">Saving…</small>}
+                              {movingId === task.id && <small role="status">{translate("Saving…")}</small>}
                             </article>
                           ))}
                         </section>
@@ -599,7 +598,7 @@ export function TasksPage() {
 
                       <p className="task-description">
                         {task.description?.trim() ||
-                          'No description has been added.'}
+                          translate("No description has been added.")}
                       </p>
 
                       {task.timerActive && (
@@ -608,23 +607,23 @@ export function TasksPage() {
                             className="timer-indicator-dot"
                             aria-hidden="true"
                           />
-                          Timer currently running
+                          {translate("Timer currently running")}
                         </div>
                       )}
 
                       <dl className="task-details">
                         <div>
-                          <dt>Project</dt>
+                          <dt>{translate("Project")}</dt>
                           <dd>{task.projectName}</dd>
                         </div>
 
                         <div>
-                          <dt>Assignee</dt>
+                          <dt>{translate("Assignee")}</dt>
                           <dd>{task.assigneeName}</dd>
                         </div>
 
                         <div>
-                          <dt>Tracked time</dt>
+                          <dt>{translate("Tracked time")}</dt>
                           <dd>
                             {formatDuration(
                               getDisplayedTime(
@@ -636,7 +635,7 @@ export function TasksPage() {
                         </div>
 
                         <div>
-                          <dt>Last updated</dt>
+                          <dt>{translate("Last updated")}</dt>
                           <dd>
                             {formatDateTime(task.updatedAt)}
                           </dd>
@@ -645,7 +644,7 @@ export function TasksPage() {
 
                       <footer className="task-card-footer">
                         <span>
-                          Created{' '}
+                          {translate("Created")}{' '}
                           {formatDateTime(task.createdAt)}
                         </span>
 
@@ -653,7 +652,7 @@ export function TasksPage() {
                           className="task-detail-link"
                           to={`/tasks/${task.id}`}
                         >
-                          View task
+                          {translate("View task")}
                         </Link>
                       </footer>
                     </article>
