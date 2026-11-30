@@ -3,9 +3,11 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../auth/AuthContext'
 import type { DashboardSummary } from '../types/dashboard'
+import { getTasks } from '../api/tasksApi'
 import { getDashboardSummary } from '../api/dashboardApi'
 import { DashboardPage } from './DashboardPage'
 
+vi.mock('../api/tasksApi', () => ({ getTasks: vi.fn() }))
 vi.mock('../api/dashboardApi', () => ({ getDashboardSummary: vi.fn() }))
 
 const summary: DashboardSummary = {
@@ -24,6 +26,7 @@ const summary: DashboardSummary = {
 
 function renderDashboard(value: DashboardSummary) {
   vi.mocked(getDashboardSummary).mockResolvedValue(value)
+  vi.mocked(getTasks).mockResolvedValue([])
   render(
     <MemoryRouter initialEntries={['/dashboard']}>
       <AuthContext.Provider value={{
