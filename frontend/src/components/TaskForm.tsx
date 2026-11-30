@@ -495,6 +495,7 @@ export function TaskForm({
           <label className="task-form-field">
             <span>{translate("Status")}</span>
             <select
+              aria-label={translate("Status")}
               value={values.status}
               onChange={(event) => {
                 updateValue(
