@@ -323,7 +323,7 @@ export function ProjectsPage() {
                     { label: 'In progress', value: 'IN_PROGRESS' }, { label: 'Completed', value: 'COMPLETED' }]
                     .map(({ label, value }) => (
                       <button key={value} type="button" className="project-overview-item"
-                        aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
+                        aria-label={`${label} ${value === 'ALL' ? projects.length : projects.filter((p) => p.status === value).length}`} aria-pressed={statusFilter === value} onClick={() => setStatusFilter(value)}>
                         <span>{label}</span>
                         <strong>{value === 'ALL' ? projects.length : projects.filter((p) => p.status === value).length}</strong>
                       </button>
