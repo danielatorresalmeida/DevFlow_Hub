@@ -59,6 +59,8 @@ DO $$ DECLARE visitor bigint; BEGIN
 END $$;
 SQL
 
+  "${psql_cmd[@]}" -d "$db" -f "$root/database/public_demo_resource_guards.sql" >/dev/null
+
   # Distinct unprivileged application login per database. Secrets are generated
   # only inside this disposable runner, never printed, committed or retained.
   secret="$(openssl rand -hex 32)"
@@ -67,6 +69,11 @@ SQL
 CREATE ROLE :"role" LOGIN PASSWORD :'secret' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"db" TO :"role";
+ALTER ROLE :"role" CONNECTION LIMIT 8;
+ALTER ROLE :"role" IN DATABASE :"db" SET statement_timeout = '10s';
+ALTER ROLE :"role" IN DATABASE :"db" SET lock_timeout = '3s';
+ALTER ROLE :"role" IN DATABASE :"db" SET idle_in_transaction_session_timeout = '15s';
+ALTER ROLE :"role" IN DATABASE :"db" SET temp_file_limit = '16MB';
 SQL
   "${psql_cmd[@]}" -d "$db" -v role="$role" <<'SQL'
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
@@ -82,6 +89,11 @@ SQL
   "${psql_cmd[@]}" -d postgres -v role="$reset_role" -v secret="$reset_secret" -v db="$db" <<'SQL'
 CREATE ROLE :"role" LOGIN PASSWORD :'secret' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT CONNECT ON DATABASE :"db" TO :"role";
+ALTER ROLE :"role" CONNECTION LIMIT 2;
+ALTER ROLE :"role" IN DATABASE :"db" SET statement_timeout = '30s';
+ALTER ROLE :"role" IN DATABASE :"db" SET lock_timeout = '5s';
+ALTER ROLE :"role" IN DATABASE :"db" SET idle_in_transaction_session_timeout = '30s';
+ALTER ROLE :"role" IN DATABASE :"db" SET temp_file_limit = '16MB';
 SQL
   "${psql_cmd[@]}" -d "$db" -v role="$reset_role" <<'SQL'
 GRANT USAGE ON SCHEMA public, devflow_demo_control TO :"role";
