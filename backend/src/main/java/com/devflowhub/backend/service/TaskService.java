@@ -143,6 +143,8 @@ public class TaskService {
         existing.setPriority(updatedData.getPriority());
         existing.setProjectId(updatedData.getProjectId());
         existing.setAssigneeId(updatedData.getAssigneeId());
+        existing.setPlannedStartDate(updatedData.getPlannedStartDate());
+        existing.setDueDate(updatedData.getDueDate());
 
         // Timer state is changed only through the timer actions.
         if (!Boolean.TRUE.equals(existing.getTimerActive())) {
@@ -244,6 +246,10 @@ public class TaskService {
     }
 
     private void prepareAndValidate(Task task) {
+        if (task.getPlannedStartDate() != null && task.getDueDate() != null
+                && task.getDueDate().isBefore(task.getPlannedStartDate())) {
+            throw new InvalidOperationException("Task due date cannot be before its planned start date.");
+        }
         task.setTitle(TextNormalizer.trim(task.getTitle()));
         task.setDescription(TextNormalizer.trimToNull(task.getDescription()));
         task.setStatus(TextNormalizer.upperOrDefault(
