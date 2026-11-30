@@ -88,6 +88,28 @@ class DemoLeaseRegistryTest {
         assertThat(registry.beginReset(A)).isPresent();
     }
 
+    @Test
+    void requestBudgetsAreIndependentAndResetWithNewGeneration() {
+        var limited = new DemoLeaseRegistry(clock, Duration.ofMinutes(15), 2, 3, 1);
+        for (var slot : DemoLeaseRegistry.Slot.values()) {
+            limited.finishReset(limited.beginReset(slot).orElseThrow(), true);
+        }
+        var a = limited.allocate().orElseThrow();
+        var b = limited.allocate().orElseThrow();
+        assertThat(limited.charge(a, true)).isEqualTo(DemoLeaseRegistry.Charge.ACCEPTED);
+        assertThat(limited.charge(a, true)).isEqualTo(DemoLeaseRegistry.Charge.LIMIT_REACHED);
+        assertThat(limited.charge(a, false)).isEqualTo(DemoLeaseRegistry.Charge.ACCEPTED);
+        assertThat(limited.charge(a, false)).isEqualTo(DemoLeaseRegistry.Charge.ACCEPTED);
+        assertThat(limited.charge(a, false)).isEqualTo(DemoLeaseRegistry.Charge.LIMIT_REACHED);
+        assertThat(limited.charge(b, true)).isEqualTo(DemoLeaseRegistry.Charge.ACCEPTED);
+        assertThat(limited.revoke(a)).isTrue();
+        assertThat(limited.charge(a, false)).isEqualTo(DemoLeaseRegistry.Charge.UNAVAILABLE);
+        limited.finishReset(limited.beginReset(A).orElseThrow(), true);
+        var next = limited.allocate().orElseThrow();
+        assertThat(limited.charge(next, true)).isEqualTo(DemoLeaseRegistry.Charge.ACCEPTED);
+        assertThat(limited.charge(a, true)).isEqualTo(DemoLeaseRegistry.Charge.UNAVAILABLE);
+    }
+
     private void ready(DemoLeaseRegistry.Slot slot) {
         assertThat(registry.finishReset(registry.beginReset(slot).orElseThrow(), true)).isTrue();
     }
