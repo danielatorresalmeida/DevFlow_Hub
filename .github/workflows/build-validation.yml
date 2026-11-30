@@ -6,6 +6,7 @@ on:
       - develop
       - main
       - codex/devflow-security-hardening
+      - feature/attachment-metadata-authorization
 
   push:
     branches:
