@@ -46,6 +46,12 @@ public class DocumentService {
         return findById(id).orElseThrow(DocumentService::hiddenDocument);
     }
 
+    public Document getRequiredForManagement(Long id) {
+        Document document = getRequired(id);
+        requireStoredPermission(document, ProjectPermission.MANAGE_PROJECT);
+        return document;
+    }
+
     public List<Document> findByProjectId(Long projectId) {
         currentCollaboratorResolver.getRequired();
         projectAccessService.requirePermission(projectId, ProjectPermission.VIEW_PROJECT);
