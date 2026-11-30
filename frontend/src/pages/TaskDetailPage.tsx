@@ -1,3 +1,4 @@
+import { FormDrawer } from '../components/FormDrawer'
 import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import {
@@ -632,6 +633,7 @@ export function TaskDetailPage() {
                 </section>}
 
                 {isEditing && canManage && (
+                  <FormDrawer title={translate("Edit task")} onClose={() => setIsEditing(false)}>
                   <TaskForm
                     mode="edit"
                     session={session}
@@ -642,6 +644,7 @@ export function TaskDetailPage() {
                       setIsEditing(false)
                     }}
                   />
+                </FormDrawer>
                 )}
 
                 <section className="task-detail-overview">
