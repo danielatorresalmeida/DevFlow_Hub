@@ -477,7 +477,7 @@ export function TaskForm({
                 <option value="">
                   {isLoadingMembers
                     ? translate("Loading project members…")
-                    : 'Not assigned'}
+                    : translate('Not assigned')}
                 </option>
                 {assignableMembers.map((member) => (
                   <option
