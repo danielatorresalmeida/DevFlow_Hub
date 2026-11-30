@@ -48,8 +48,10 @@ class DemoRuntimeConfiguration {
     }
 
     @Bean
-    DemoLeaseRegistry demoLeaseRegistry() {
-        return new DemoLeaseRegistry(Clock.systemUTC(), Duration.ofMinutes(15), 2);
+    DemoLeaseRegistry demoLeaseRegistry(Environment env) {
+        return new DemoLeaseRegistry(Clock.systemUTC(), Duration.ofMinutes(15), 2,
+                env.getProperty("app.demo.http.max-requests", Integer.class, 600),
+                env.getProperty("app.demo.http.max-writes", Integer.class, 120));
     }
 
     @Bean(destroyMethod = "close")
