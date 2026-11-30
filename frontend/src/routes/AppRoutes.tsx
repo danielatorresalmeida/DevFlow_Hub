@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { CalendarPage } from '../pages/CalendarPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -62,6 +63,8 @@ export function AppRoutes() {
           </ProtectedRoute>
         }
       />
+
+      <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
