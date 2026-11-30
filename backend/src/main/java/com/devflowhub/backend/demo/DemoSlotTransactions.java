@@ -56,7 +56,7 @@ final class DemoSlotTransactions {
         }
     }
 
-    private void verifyIdentity(Connection connection, DemoLeaseRegistry.Slot slot) throws SQLException {
+    static void verifyIdentity(Connection connection, DemoLeaseRegistry.Slot slot) throws SQLException {
         String suffix = switch (slot) {
             case A -> "a";
             case B -> "b";
