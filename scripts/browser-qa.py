@@ -34,6 +34,7 @@ def capture(page, label):
     }""")
     for item in result:
         findings.append({"screen": label, "type": "accessibility", **item})
+        print(f"[QA finding] {label}: {item['id']} {item['impact']} {item['nodes']}", flush=True)
     checks.append(label)
     print(f"[QA] {label}: {len(result)} accessibility rules flagged; page overflow={overflow}", flush=True)
 
@@ -143,6 +144,8 @@ try:
         vp.goto(task_url)
         expect(vp.get_by_role("heading", name="Review resource permissions", level=1, exact=True)).to_be_visible()
         expect(vp.get_by_role("button", name="Edit task")).to_have_count(0)
+        expect(vp.get_by_role("button", name="Delete task")).to_have_count(0)
+        expect(vp.get_by_role("button", name="Resume timer")).to_have_count(0)
         capture(vp, "viewer-task-readonly")
         outsider = browser.new_context(locale="en-GB", color_scheme="light")
         op = outsider.new_page()
