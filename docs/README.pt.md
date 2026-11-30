@@ -10,7 +10,7 @@ Aplicação web para gerir projetos, tarefas, equipas e tempo de trabalho num ú
 - Gestão de projetos, tarefas, membros e permissões.
 - Temporizador pessoal e registo do tempo.
 - Persistência PostgreSQL.
-- Na versão de desenvolvimento do espaço de trabalho (PR #61), os projetos e tarefas incluem uma área de documentos com pesquisa, notas, gestão conforme as permissões e consulta de metadados de anexos. A nova revisão inclui upload local até 10 MiB por ficheiro e download autenticado; remoção de ficheiros, limpeza de objetos órfãos, análise antimalware e quotas continuam pendentes antes de uma demonstração pública.
+- Na versão de desenvolvimento do espaço de trabalho (PR #61), os projetos e tarefas incluem uma área de documentos com pesquisa, notas, gestão conforme as permissões e consulta de metadados de anexos. A nova revisão inclui upload local até 10 MiB por ficheiro e download autenticado; a revisão seguinte inclui remoção autorizada, limpeza persistente após confirmação da transação e quotas. A reconciliação de ficheiros órfãos após falhas abruptas, a análise antimalware, limites de pedidos e revisão para publicação continuam pendentes.
 
 ## Começar
 
