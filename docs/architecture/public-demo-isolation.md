@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: guarded fixture, internal routing/JWT, transactional reset, scheduled maintenance, local HTTP validation, request budgets, explicit exit and opt-in visitor frontend implemented; no hosted deployment. Current revision pending CI.
+Status: local opt-in demo implemented; real visitor browser QA added and pending CI. No hosted deployment.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -133,6 +133,16 @@ The visitor UI is enabled only by `VITE_DEMO_MODE=true` when running or building
 The shared workspace header displays a theme-aware remaining-time notice and an explicit End demo action, which calls the server before clearing local authentication. Failed exit requests can be retried; expiry remains the server-side fallback. Attachment transfer controls are hidden in demo mode, while document text editing still uses the existing permissions. New interface and local HTTP error messages have PT-PT and EN-GB translations. Seeded content remains fictional English text, not translated domain data.
 
 Frontend tests cover ordinary login by default, guest entry/capacity feedback, session storage separation and explicit server-side exit. The current candidate still requires CI verification and a dedicated browser journey through the real local demo frontend/backend, including mobile layout, language switching, theme, expiry, two independent browser contexts and actual screenshots. Public ingress/resource safeguards, hosting review and portfolio publication remain unresolved. No hosted service or local user database has been changed.
+
+## Real browser visitor journeys
+
+[Run 265](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46517549079) at `0eb2759` passed all four existing jobs, including the new frontend unit tests.
+
+The Chromium job now runs `scripts/test-public-demo-fixtures.sh --browser` after the ordinary browser journeys and process shutdown. This reuses the guarded fresh-slot provisioning and grant assertions on the disposable CI service, builds the opt-in frontend, starts the actual local demo Boot profile and preview proxy, and waits for both slots to be restored. All generated credentials and markers remain in the temporary subprocess environment and are not uploaded. The test-specific maintenance interval is one second; the normal default remains 30 seconds.
+
+`scripts/demo-browser-qa.py` opens independent browser contexts, tests guest entry without personal information, live PT-PT/EN-GB capacity feedback, theme and language persistence, a third visitor receiving capacity feedback, real Kanban mutation in A with B unchanged, restricted resources, document transfer controls, explicit session exit, reallocation with restored task status and client expiry through Playwright clock simulation. The latter is a browser-only clock test, not a real elapsed-time server expiry proof; the backend lease/JWT tests cover server expiry. Mobile, tablet and desktop screenshots and axe/overflow reports are captured separately from the ordinary QA artifact as `devflow-public-demo-browser-qa`. They are generated from the real application, not mockups; no screenshot is claimed until CI produces it. Critical/serious automated accessibility findings, horizontal page overflow and page errors fail the test, but do not constitute a WCAG certification.
+
+The new workflow is pending. Hosted ingress, database quotas, failure fencing and deployment review remain required. No local user databases, DNS, main branch or portfolio have been changed.
 
 ## Acceptance tests before any public deployment
 
