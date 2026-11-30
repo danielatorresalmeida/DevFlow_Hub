@@ -191,6 +191,7 @@ export function ProjectForm({
   return (
     <form
       className="task-form"
+      aria-busy={isSubmitting}
       onSubmit={(event) => {
         void handleSubmit(event)
       }}
