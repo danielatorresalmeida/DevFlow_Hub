@@ -491,7 +491,7 @@ export function TasksPage() {
                     <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>{translate("Board")}</button>
                     <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>{translate("List")}</button>
                   </div>
-                  <p role="status">{translate("Showing {count} of {total} tasks", { count: filteredTasks.length, total: tasks.length })}</p>
+                  <p role="status">{translate(tasks.length === 1 ? "Showing {count} of {total} task" : "Showing {count} of {total} tasks", { count: filteredTasks.length, total: tasks.length })}</p>
                 </div>
                 <div className="tasks-summary">
                   <p>
@@ -534,7 +534,7 @@ export function TasksPage() {
                               onDragEnd={() => setDraggedId(null)}>
                               <Link className="workspace-item-link" to={`/tasks/${task.id}`}>{task.title}</Link>
                               <span className={getPriorityClassName(task.priority)}>{formatLabel(task.priority)}</span>
-                              <p>{task.projectName} · {task.assigneeName}</p>
+                              <p>{task.projectId === null ? translate('No project') : projectNames.get(task.projectId) ?? translate('Unknown project')} · {task.assigneeId === null ? translate('Not assigned') : collaboratorNames.get(task.assigneeId) ?? translate('Unknown collaborator')}</p>
                               <p>{task.timerActive ? translate("Timer running · ") : ''}{formatDuration(getDisplayedTime(task, currentTime))}</p>
                               {task.dueDate && <p>{translate('Due {date}', { date: new Intl.DateTimeFormat(getLanguage(), { dateStyle: 'medium' }).format(parseDate(task.dueDate)) })}{isOverdue(task, dateKey(new Date())) ? ` · ${translate('Overdue')}` : ''}</p>}
                               {canMove(task) ? (
@@ -608,12 +608,12 @@ export function TasksPage() {
                       <dl className="task-details">
                         <div>
                           <dt>{translate("Project")}</dt>
-                          <dd>{task.projectName}</dd>
+                          <dd>{task.projectId === null ? translate('No project') : projectNames.get(task.projectId) ?? translate('Unknown project')}</dd>
                         </div>
 
                         <div>
                           <dt>{translate("Assignee")}</dt>
-                          <dd>{task.assigneeName}</dd>
+                          <dd>{task.assigneeId === null ? translate('Not assigned') : collaboratorNames.get(task.assigneeId) ?? translate('Unknown collaborator')}</dd>
                         </div>
 
                         <div>
