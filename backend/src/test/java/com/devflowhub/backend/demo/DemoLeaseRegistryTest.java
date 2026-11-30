@@ -110,6 +110,20 @@ class DemoLeaseRegistryTest {
         assertThat(limited.charge(a, true)).isEqualTo(DemoLeaseRegistry.Charge.UNAVAILABLE);
     }
 
+    @Test
+    void distinguishesSaturationFromRevokedLease() {
+        var limited = new DemoLeaseRegistry(clock, Duration.ofMinutes(15), 1);
+        limited.finishReset(limited.beginReset(A).orElseThrow(), true);
+        var lease = limited.allocate().orElseThrow();
+        try (var permit = limited.acquireForScope(lease)) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> limited.acquireForScope(lease))
+                    .isInstanceOf(DemoRoutingDataSource.LeaseBusy.class);
+            limited.revoke(lease);
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> limited.acquireForScope(lease))
+                    .isInstanceOf(DemoRoutingDataSource.LeaseUnavailable.class);
+        }
+    }
+
     private void ready(DemoLeaseRegistry.Slot slot) {
         assertThat(registry.finishReset(registry.beginReset(slot).orElseThrow(), true)).isTrue();
     }
