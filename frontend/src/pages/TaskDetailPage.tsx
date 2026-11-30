@@ -709,7 +709,7 @@ export function TaskDetailPage() {
 
                     <div>
                       <dt>{translate("Assignee")}</dt>
-                      <dd>{assigneeName}</dd>
+                      <dd>{task.assigneeId === null ? translate('Not assigned') : assigneeName}</dd>
                     </div>
 
                     <div>
