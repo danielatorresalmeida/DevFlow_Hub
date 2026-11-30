@@ -216,7 +216,7 @@ export function ProjectsPage() {
     ])
     setIsCreateOpen(false)
     setOperationMessage(
-      `Project #${project.id} was created.`,
+      translate('Project #{id} was created.', { id: project.id }),
     )
   }
 
@@ -239,8 +239,7 @@ export function ProjectsPage() {
                   {translate("Project management")}
                 </p>
                 <p>
-                  Create a project and become its owner and
-                  initial manager.
+                  {translate("Create a project and become its owner and initial manager.")}
                 </p>
               </div>
 
@@ -310,8 +309,7 @@ export function ProjectsPage() {
               <section className="dashboard-state">
                 <h2>{translate("No projects found")}</h2>
                 <p>
-                  Projects created in the workspace will
-                  appear here.
+                  {translate("Projects created in the workspace will appear here.")}
                 </p>
               </section>
             )}
@@ -364,7 +362,7 @@ export function ProjectsPage() {
                       <header className="project-card-header">
                         <div>
                           <span className="project-reference">
-                            Project #{project.id}
+                            {translate("Project #")}{project.id}
                           </span>
 
                           <h2><Link className="workspace-item-link" to={`/projects/${project.id}`}>{project.name}</Link></h2>
