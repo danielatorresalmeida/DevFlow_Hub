@@ -1,3 +1,4 @@
+import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
@@ -13,23 +14,23 @@ import type {
   DashboardTaskItem,
 } from '../types/dashboard'
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
+const dateFormatter = () => new Intl.DateTimeFormat(getLanguage(), {
   dateStyle: 'medium',
 })
 
-const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
+const dateTimeFormatter = () => new Intl.DateTimeFormat(getLanguage(), {
   dateStyle: 'medium',
   timeStyle: 'short',
 })
 
 function formatStatus(value: string): string {
-  return value
+  return translate(value
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function getStatusClassName(status: string): string {
@@ -62,27 +63,28 @@ function formatDate(value: string): string {
     .split('-')
     .map(Number)
 
-  return dateFormatter.format(
+  return dateFormatter().format(
     new Date(year, month - 1, day),
   )
 }
 
 function formatDateTime(value: string | null): string {
   if (!value) {
-    return 'No activity recorded'
+    return translate("No activity recorded")
   }
 
-  return dateTimeFormatter.format(new Date(value))
+  return dateTimeFormatter().format(new Date(value))
 }
 
 function RecentTask({ task }: {
   task: DashboardTaskItem
 }) {
+  useLanguage()
   return (
     <li className="dashboard-list-item">
       <div className="dashboard-list-main">
         <Link className="workspace-item-link" to={`/tasks/${task.id}`}>{task.title}</Link>
-        <span>Assigned to {task.assigneeName}</span>
+        <span>{translate("Assigned to {name}", { name: task.assigneeName })}</span>
       </div>
 
       <div className="dashboard-list-meta">
@@ -103,11 +105,12 @@ function RecentTask({ task }: {
 function UpcomingProject({ project }: {
   project: DashboardProjectItem
 }) {
+  useLanguage()
   return (
     <li className="dashboard-list-item">
       <div className="dashboard-list-main">
         <Link className="workspace-item-link" to={`/projects/${project.id}`}>{project.name}</Link>
-        <span>Managed by {project.managerName}</span>
+        <span>{translate("Managed by {name}", { name: project.managerName })}</span>
       </div>
 
       <div className="dashboard-list-meta">
@@ -116,7 +119,7 @@ function UpcomingProject({ project }: {
         </span>
 
         <time dateTime={project.endDate}>
-          Due {formatDate(project.endDate)}
+          {translate("Due {date}", { date: formatDate(project.endDate) })}
         </time>
       </div>
     </li>
@@ -124,6 +127,7 @@ function UpcomingProject({ project }: {
 }
 
 export function DashboardPage() {
+  useLanguage()
   const { session } = useAuth()
 
   const [summary, setSummary] =
@@ -170,7 +174,7 @@ export function DashboardPage() {
         setErrorMessage(
           error instanceof Error
             ? error.message
-            : 'The dashboard could not be loaded.',
+            : translate("The dashboard could not be loaded."),
         )
       } finally {
         if (!controller.signal.aborted) {
@@ -201,8 +205,8 @@ export function DashboardPage() {
     <main className="page workspace-dashboard">
       <section className="card card--wide">
         <AppHeader
-          title="Dashboard"
-          description={`Welcome, ${collaborator.name}. Here is the current state of your workspace.`}
+          title={translate("Dashboard")}
+          description={translate("Welcome, {name}. Here is the current state of your workspace.", { name: collaborator.name })}
         />
 
         <div
@@ -211,9 +215,9 @@ export function DashboardPage() {
         >
           {isLoading && (
             <section className="dashboard-state">
-              <h2>Loading dashboard</h2>
+              <h2>{translate("Loading dashboard")}</h2>
               <p>
-                Retrieving projects, tasks and activity.
+                {translate("Retrieving projects, tasks and activity.")}
               </p>
             </section>
           )}
@@ -223,15 +227,15 @@ export function DashboardPage() {
               className="dashboard-state dashboard-state--error"
               role="alert"
             >
-              <h2>Dashboard unavailable</h2>
-              <p>{errorMessage}</p>
+              <h2>{translate("Dashboard unavailable")}</h2>
+              <p>{translate(errorMessage ?? '')}</p>
 
               <button
                 className="secondary-button"
                 type="button"
                 onClick={handleRetry}
               >
-                Try again
+                {translate("Try again")}
               </button>
             </section>
           )}
@@ -244,31 +248,31 @@ export function DashboardPage() {
               >
                 <div className="dashboard-section-heading">
                   <div>
-                    <p className="eyebrow">Workspace</p>
-                    <h2 id="overview-heading">Overview</h2>
+                    <p className="eyebrow">{translate("Workspace")}</p>
+                    <h2 id="overview-heading">{translate("Overview")}</h2>
                   </div>
                 </div>
 
                 <div className="metrics-grid workspace-metrics">
                   <Link className="metric-card workspace-metric-link" to="/projects">
-                    <span>Accessible projects</span>
+                    <span>{translate("Accessible projects")}</span>
                     <strong>{summary.projectCount}</strong>
-                    <small>View projects <span aria-hidden="true">→</span></small>
+                    <small>{translate("View projects")} <span aria-hidden="true">→</span></small>
                   </Link>
                   <Link className="metric-card workspace-metric-link" to="/tasks">
-                    <span>Visible tasks</span>
+                    <span>{translate("Visible tasks")}</span>
                     <strong>{summary.taskCount}</strong>
-                    <small>View tasks <span aria-hidden="true">→</span></small>
+                    <small>{translate("View tasks")} <span aria-hidden="true">→</span></small>
                   </Link>
                   <article className="metric-card">
-                    <span>Completed tasks</span>
+                    <span>{translate("Completed tasks")}</span>
                     <strong>{summary.completedTaskCount}</strong>
-                    <small>Of {summary.taskCount} visible tasks</small>
+                    <small>{translate("Of {count} visible tasks", { count: summary.taskCount })}</small>
                   </article>
                   <article className="metric-card">
-                    <span>Tracked time</span>
+                    <span>{translate("Tracked time")}</span>
                     <strong>{formatTrackedTime(summary.trackedTimeSeconds)}</strong>
-                    <small>Across visible tasks</small>
+                    <small>{translate("Across visible tasks")}</small>
                   </article>
                 </div>
               </section>
@@ -276,12 +280,10 @@ export function DashboardPage() {
               <section className="dashboard-section workspace-progress-panel" aria-labelledby="task-status-heading">
                 <div className="dashboard-section-heading">
                   <div>
-                    <p className="eyebrow">Task workflow</p>
-                    <h2 id="task-status-heading">Tasks by status</h2>
+                    <p className="eyebrow">{translate("Task workflow")}</p>
+                    <h2 id="task-status-heading">{translate("Tasks by status")}</h2>
                   </div>
-                  <span className="workspace-progress-label">{summary.taskCount > 0
-                    ? Math.round(summary.completedTaskCount / summary.taskCount * 100)
-                    : 0}% completed</span>
+                  <span className="workspace-progress-label">{translate("{count}% completed", { count: summary.taskCount > 0 ? Math.round(summary.completedTaskCount / summary.taskCount * 100) : 0 })}</span>
                 </div>
                 <div className="workspace-progress-track" aria-hidden="true">
                   {[
@@ -296,13 +298,13 @@ export function DashboardPage() {
                 </div>
                 <div className="task-status-grid">
                   {[
-                    { label: 'Pending', status: 'pending', count: summary.pendingTaskCount },
-                    { label: 'In progress', status: 'in-progress', count: summary.inProgressTaskCount },
-                    { label: 'Review', status: 'review', count: summary.reviewTaskCount },
-                    { label: 'Completed', status: 'completed', count: summary.completedTaskCount },
+                    { label: translate("Pending"), status: 'pending', count: summary.pendingTaskCount },
+                    { label: translate("In progress"), status: 'in-progress', count: summary.inProgressTaskCount },
+                    { label: translate("Review"), status: 'review', count: summary.reviewTaskCount },
+                    { label: translate("Completed"), status: 'completed', count: summary.completedTaskCount },
                   ].map(({ label, status, count }) => (
                     <article key={status} className="status-summary-card">
-                      <span className={getStatusClassName(status)}>{label}</span>
+                      <span className={getStatusClassName(status)}>{translate(label)}</span>
                       <strong>{count}</strong>
                     </article>
                   ))}
@@ -316,17 +318,17 @@ export function DashboardPage() {
                 >
                   <div className="dashboard-section-heading">
                     <div>
-                      <p className="eyebrow">Latest activity</p>
+                      <p className="eyebrow">{translate("Latest activity")}</p>
                       <h2 id="recent-tasks-heading">
-                        Recent tasks
+                        {translate("Recent tasks")}
                       </h2>
                     </div>
-                    <Link className="workspace-item-link" to="/tasks">View all tasks</Link>
+                    <Link className="workspace-item-link" to="/tasks">{translate("View all tasks")}</Link>
                   </div>
 
                   {summary.recentTasks.length === 0 ? (
                     <p className="dashboard-empty-state">
-                      No tasks have been recorded yet.
+                      {translate("No tasks have been recorded yet.")}
                     </p>
                   ) : (
                     <ul className="dashboard-list">
@@ -346,17 +348,17 @@ export function DashboardPage() {
                 >
                   <div className="dashboard-section-heading">
                     <div>
-                      <p className="eyebrow">Deadlines</p>
+                      <p className="eyebrow">{translate("Deadlines")}</p>
                       <h2 id="upcoming-projects-heading">
-                        Upcoming projects
+                        {translate("Upcoming projects")}
                       </h2>
                     </div>
-                    <Link className="workspace-item-link" to="/projects">View all projects</Link>
+                    <Link className="workspace-item-link" to="/projects">{translate("View all projects")}</Link>
                   </div>
 
                   {summary.upcomingProjects.length === 0 ? (
                     <p className="dashboard-empty-state">
-                      No upcoming project deadlines.
+                      {translate("No upcoming project deadlines.")}
                     </p>
                   ) : (
                     <ul className="dashboard-list">
@@ -372,10 +374,10 @@ export function DashboardPage() {
                   )}
                 </section>
               </div>
-              <section className="workspace-directory" aria-label="Organisation totals">
-                <p><strong>Organisation totals</strong> · Not limited to your projects</p>
-                <span>Collaborators <strong>{summary.collaboratorCount}</strong></span>
-                <span>Internal programs <strong>{summary.programCount}</strong> · Management UI planned</span>
+              <section className="workspace-directory" aria-label={translate("Organisation totals")}>
+                <p><strong>{translate("Organisation totals")}</strong> · {translate('Not limited to your projects')}</p>
+                <span>{translate("Collaborators")} <strong>{summary.collaboratorCount}</strong></span>
+                <span>{translate("Internal programs")} <strong>{summary.programCount}</strong> · {translate('Management UI planned')}</span>
               </section>
             </>
           )}
