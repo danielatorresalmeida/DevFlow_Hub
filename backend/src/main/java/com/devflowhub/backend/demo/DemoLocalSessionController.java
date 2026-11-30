@@ -29,9 +29,14 @@ class DemoLocalSessionController {
         if (!"1".equals(confirmation)) return ResponseEntity.status(403).cacheControl(CacheControl.noStore())
                 .body(Map.of("message", "Demo request confirmation is required."));
         if (!allow()) return unavailable();
-        return sessions.allocate().<ResponseEntity<?>>map(session ->
-                ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(session))
-                .orElseGet(this::unavailable);
+        try {
+            return sessions.allocate().<ResponseEntity<?>>map(session ->
+                    ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(session))
+                    .orElseGet(this::unavailable);
+        } catch (DemoExclusiveOwnership.OwnershipUnavailable | DemoRoutingDataSource.ResourceFailure failure) {
+            return ResponseEntity.status(503).cacheControl(CacheControl.noStore())
+                    .body(Map.of("message", "Demo database is temporarily unavailable."));
+        }
     }
 
     private synchronized boolean allow() {
