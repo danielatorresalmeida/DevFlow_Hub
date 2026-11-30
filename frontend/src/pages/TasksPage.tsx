@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiClientError } from '../api/apiClient'
 import { getCollaborators } from '../api/collaboratorsApi'
 import { getProjects } from '../api/projectsApi'
-import { getTasks } from '../api/tasksApi'
+import { changeTaskStatus, getTasks } from '../api/tasksApi'
+import { getProjectMembers } from '../api/projectMembershipsApi'
+import type { ProjectMembershipRole } from '../types/projectMembership'
 import { useAuth } from '../auth/useAuth'
 import { AppHeader } from '../components/AppHeader'
 import { TaskForm } from '../components/TaskForm'
 import type { Collaborator } from '../types/collaborator'
 import type { Project } from '../types/project'
-import type { Task, TaskListItem } from '../types/task'
+import type { Task, TaskListItem, TaskStatus } from '../types/task'
 
 const dateTimeFormatter = new Intl.DateTimeFormat(
   undefined,
@@ -122,6 +124,8 @@ function createTaskListItem(
   }
 }
 
+const boardStatuses: TaskStatus[] = ['PENDING', 'IN_PROGRESS', 'REVIEW', 'COMPLETED']
+
 export function TasksPage() {
   const { session } = useAuth()
 
@@ -141,6 +145,16 @@ export function TasksPage() {
     useState(false)
   const [operationMessage, setOperationMessage] =
     useState<string | null>(null)
+
+  const [view, setView] = useState<'list' | 'board'>('board')
+  const [query, setQuery] = useState('')
+  const [projectFilter, setProjectFilter] = useState('all')
+  const [priorityFilter, setPriorityFilter] = useState('all')
+  const [membershipRoles, setMembershipRoles] = useState<Map<number, ProjectMembershipRole>>(new Map())
+  const [movingId, setMovingId] = useState<number | null>(null)
+  const [moveError, setMoveError] = useState<string | null>(null)
+  const [draggedId, setDraggedId] = useState<number | null>(null)
+  const moving = useRef(false)
 
   const projectNames = useMemo(
     () => new Map(
@@ -173,6 +187,7 @@ export function TasksPage() {
     async function loadTasks() {
       setIsLoading(true)
       setErrorMessage(null)
+      setMembershipRoles(new Map())
 
       try {
         const [
@@ -208,7 +223,20 @@ export function TasksPage() {
           ]),
         )
 
+        if (controller.signal.aborted) return
         setProjects(projectResponse)
+        // Fail closed for a project if membership cannot be loaded.
+        void Promise.allSettled(projectResponse.map(async (project) => {
+          const members = await getProjectMembers(project.id, currentSession, controller.signal)
+          return [project.id, members.find((member) => member.collaboratorId === currentSession.collaborator.id && member.status === 'ACTIVE')?.role] as const
+        })).then((results) => {
+          if (controller.signal.aborted) return
+          const roles = new Map<number, ProjectMembershipRole>()
+          for (const result of results) {
+            if (result.status === 'fulfilled' && result.value[1]) roles.set(result.value[0], result.value[1])
+          }
+          setMembershipRoles(roles)
+        })
         setCollaborators(collaboratorResponse)
         setTasks(
           taskResponse.map((task) => (
@@ -280,6 +308,44 @@ export function TasksPage() {
     (task) => task.timerActive,
   ).length
 
+  const filteredTasks = tasks.filter((task) =>
+    (projectFilter === 'all' || (projectFilter === 'personal' ? task.projectId === null : String(task.projectId) === projectFilter)) &&
+    (priorityFilter === 'all' || task.priority === priorityFilter) &&
+    [task.title, task.description ?? '', task.projectName, task.assigneeName]
+      .some((value) => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())),
+  )
+
+  function canMove(task: TaskListItem): boolean {
+    if (!session || task.timerActive) return false
+    const own = task.assigneeId === session.collaborator.id
+    if (task.projectId === null) return own
+    const role = membershipRoles.get(task.projectId)
+    return role === 'OWNER' || role === 'MANAGER' || (role === 'CONTRIBUTOR' && own)
+  }
+
+  async function moveTask(task: TaskListItem, status: TaskStatus) {
+    if (!session || moving.current || !canMove(task) || task.status === status) return
+    moving.current = true
+    setMovingId(task.id)
+    setMoveError(null)
+    setOperationMessage(null)
+    try {
+      const updated = await changeTaskStatus(task.id, status, session)
+      setTasks((current) => current.map((item) => item.id === updated.id
+        ? createTaskListItem(updated, projectNames, collaboratorNames) : item))
+      setOperationMessage(`Task #${updated.id} moved to ${formatLabel(updated.status)}.`)
+    } catch (error) {
+      setMoveError(error instanceof Error ? error.message : 'The task could not be moved.')
+      if (error instanceof ApiClientError && (error.status === 403 || error.status === 404)) {
+        setReloadVersion((current) => current + 1)
+      }
+    } finally {
+      moving.current = false
+      setMovingId(null)
+      setDraggedId(null)
+    }
+  }
+
   function handleRetry() {
     setReloadVersion((current) => current + 1)
   }
@@ -300,7 +366,7 @@ export function TasksPage() {
   }
 
   return (
-    <main className="page">
+    <main className="page workspace-tasks">
       <section className="card card--wide">
         <AppHeader
           title="Tasks"
@@ -352,6 +418,7 @@ export function TasksPage() {
               />
             )}
 
+          {moveError && <p className="form-error" role="alert">{moveError}</p>}
           {operationMessage && (
             <p className="task-action-message task-action-message--success">
               {operationMessage}
@@ -401,6 +468,34 @@ export function TasksPage() {
             !errorMessage &&
             tasks.length > 0 && (
               <>
+                <div className="workspace-filter-bar">
+                  <label>Search tasks
+                    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title, project or assignee" />
+                  </label>
+                  <label>Project
+                    <select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)}>
+                      <option value="all">All projects</option>
+                      <option value="personal">Standalone tasks</option>
+                      {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                    </select>
+                  </label>
+                  <label>Priority
+                    <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
+                      <option value="all">All priorities</option>
+                      <option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
+                    </select>
+                  </label>
+                  <button type="button" className="secondary-button" onClick={() => {
+                    setQuery(''); setProjectFilter('all'); setPriorityFilter('all')
+                  }}>Clear filters</button>
+                </div>
+                <div className="workspace-view-toolbar">
+                  <div className="workspace-view-toggle" role="group" aria-label="Task view">
+                    <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>Board</button>
+                    <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
+                  </div>
+                  <p role="status">Showing {filteredTasks.length} of {tasks.length} tasks</p>
+                </div>
                 <div className="tasks-summary">
                   <p>
                     <strong>{tasks.length}</strong>{' '}
@@ -416,8 +511,58 @@ export function TasksPage() {
                   </p>
                 </div>
 
+                {filteredTasks.length === 0 && <section className="dashboard-state"><h2>No matching tasks</h2><p>Change or clear your filters.</p></section>}
+                {view === 'board' ? (
+                  <div className="kanban-board" aria-label="Task board">
+                    {boardStatuses.map((status) => {
+                      const columnTasks = filteredTasks.filter((task) => task.status === status)
+                      return (
+                        <section key={status} className={`kanban-column kanban-column--${status.toLowerCase().replace(/_/g, '-')}`}
+                          aria-label={formatLabel(status)}
+                          onDragOver={(event) => {
+                            if (draggedId !== null && movingId === null) event.preventDefault()
+                          }}
+                          onDrop={(event) => {
+                            event.preventDefault()
+                            const task = tasks.find((item) => item.id === draggedId)
+                            if (task) void moveTask(task, status)
+                            setDraggedId(null)
+                          }}>
+                          <h2>{formatLabel(status)} <span>{columnTasks.length}</span></h2>
+                          {columnTasks.length === 0 && <p className="kanban-empty">No tasks</p>}
+                          {columnTasks.map((task) => (
+                            <article key={task.id} className="kanban-card" draggable={canMove(task) && movingId === null}
+                              onDragStart={(event) => {
+                                if (!canMove(task) || moving.current) { event.preventDefault(); return }
+                                setDraggedId(task.id)
+                                event.dataTransfer.setData('text/plain', String(task.id))
+                                event.dataTransfer.effectAllowed = 'move'
+                              }}
+                              onDragEnd={() => setDraggedId(null)}>
+                              <Link className="workspace-item-link" to={`/tasks/${task.id}`}>{task.title}</Link>
+                              <span className={getPriorityClassName(task.priority)}>{formatLabel(task.priority)}</span>
+                              <p>{task.projectName} · {task.assigneeName}</p>
+                              <p>{task.timerActive ? 'Timer running · ' : ''}{formatDuration(getDisplayedTime(task, currentTime))}</p>
+                              {canMove(task) ? (
+                                <label className="kanban-move">Move to
+                                  <select aria-label={`Move ${task.title}`} value={task.status} disabled={movingId !== null}
+                                    onChange={(event) => void moveTask(task, event.target.value as TaskStatus)}>
+                                    {boardStatuses.map((option) => <option key={option} value={option}>{formatLabel(option)}</option>)}
+                                  </select>
+                                </label>
+                              ) : (
+                                <small>{task.timerActive ? 'Pause timer before moving' : 'Read-only or access not confirmed'}</small>
+                              )}
+                              {movingId === task.id && <small role="status">Saving…</small>}
+                            </article>
+                          ))}
+                        </section>
+                      )
+                    })}
+                  </div>
+                ) : (
                 <div className="tasks-grid">
-                  {tasks.map((task) => (
+                  {filteredTasks.map((task) => (
                     <article
                       className="task-card"
                       key={task.id}
@@ -512,6 +657,7 @@ export function TasksPage() {
                     </article>
                   ))}
                 </div>
+                )}
               </>
             )}
         </div>
