@@ -511,7 +511,7 @@ export function ProjectDetailPage() {
                   <dl className="project-detail-metadata">
                     <div>
                       <dt>{translate("Manager")}</dt>
-                      <dd>{managerName}</dd>
+                      <dd>{project.managerId === null ? translate('Not assigned') : managerName}</dd>
                     </div>
 
                     <div>
@@ -699,7 +699,7 @@ export function ProjectDetailPage() {
                           <dl className="project-task-metadata">
                             <div>
                               <dt>{translate("Assignee")}</dt>
-                              <dd>{task.assigneeName}</dd>
+                              <dd>{task.assigneeId === null ? translate('Not assigned') : task.assigneeName}</dd>
                             </div>
 
                             <div>
