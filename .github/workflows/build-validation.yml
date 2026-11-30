@@ -157,6 +157,15 @@ jobs:
           set -euo pipefail
           export JWT_SECRET="$(openssl rand -base64 32)"
           export OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY="$RUNNER_TEMP/devflow-object-storage"
+          mkdir -p "$OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY"
+          export STORAGE_OBJECT_RECONCILE_INITIAL_DELAY_MS=1000
+          export STORAGE_OBJECT_RECONCILE_INTERVAL_MS=2000
+          export ORPHAN_FILE="$OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY/upload-00000000-0000-4000-8000-000000000001"
+          printf 'orphan fixture' > "$ORPHAN_FILE"
+          touch -d '2 days ago' "$ORPHAN_FILE"
+          export LEGACY_FILE="$OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY/legacy-file.txt"
+          printf 'legacy fixture' > "$LEGACY_FILE"
+          touch -d '2 days ago' "$LEGACY_FILE"
           java -jar backend/target/devflow-hub.jar > "$RUNNER_TEMP/devflow-api.log" 2>&1 &
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT
@@ -290,6 +299,8 @@ jobs:
           assert cascade_path.is_file()
           request(f"/api/documents/{temporary['id']}", owner_token, expected=204, method='DELETE')
           await_cleanup(cascade_path)
+          await_cleanup(pathlib.Path(os.environ['ORPHAN_FILE']))
+          assert pathlib.Path(os.environ['LEGACY_FILE']).is_file()
           print('All PostgreSQL attachment deletion and cleanup checks passed.')
 
           # Quota is enforced even when inserts bypass the HTTP layer; rollback keeps fixtures isolated.
