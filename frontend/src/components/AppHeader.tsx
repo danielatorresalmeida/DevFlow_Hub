@@ -6,83 +6,62 @@ interface AppHeaderProps {
   description: string
 }
 
-function getNavLinkClassName(isActive: boolean): string {
-  return isActive
-    ? 'app-nav-link app-nav-link--active'
-    : 'app-nav-link'
-}
+const destinations = [
+  { to: '/dashboard', label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { to: '/projects', label: 'Projects', icon: 'M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11H3z' },
+  { to: '/tasks', label: 'Tasks', icon: 'M9 5h12 M9 12h12 M9 19h12 M3 5l1 1 2-2 M3 12l1 1 2-2 M3 19l1 1 2-2' },
+]
 
-export function AppHeader({
-  title,
-  description,
-}: AppHeaderProps) {
+export function AppHeader({ title, description }: AppHeaderProps) {
   const { session, signOut } = useAuth()
   const navigate = useNavigate()
 
-  if (!session) {
-    return null
-  }
+  if (!session) return null
 
-  function handleSignOut() {
-    signOut()
-    navigate('/login', { replace: true })
-  }
+  const { collaborator } = session
+  const initials = collaborator.name.trim().split(/\s+/).slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase()).join('')
 
   return (
-    <header className="app-header">
-      <div className="app-header-main">
-        <div>
-          <p className="eyebrow">DevFlow Hub</p>
-          <h1>{title}</h1>
-          <p className="description app-header-description">
-            {description}
-          </p>
-        </div>
-
+    <header className="app-header workspace-header">
+      <div className="workspace-topbar">
+        <NavLink to="/dashboard" end className="workspace-brand" aria-label="DevFlow Hub home">
+          <span className="workspace-brand-mark" aria-hidden="true">D</span>
+          <span>DevFlow<span className="workspace-brand-muted"> Hub</span></span>
+        </NavLink>
+        <nav className="app-nav" aria-label="Main navigation">
+          {destinations.map(({ to, label, icon }) => (
+            <NavLink key={to} to={to} end={to === '/dashboard'}
+              className={({ isActive }) => isActive ? 'app-nav-link app-nav-link--active' : 'app-nav-link'}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={icon} />
+              </svg>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
         <div className="app-header-account">
-          <div className="app-user">
-            <strong>{session.collaborator.name}</strong>
-            <span>{session.collaborator.role}</span>
-          </div>
-
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={handleSignOut}
-          >
-            Sign out
-          </button>
+          <span className="workspace-avatar" aria-hidden="true">{initials}</span>
+          <details className="workspace-account">
+            <summary>{collaborator.name}</summary>
+            <div className="workspace-account-popover">
+              <strong>{collaborator.name}</strong>
+              <span>{collaborator.email}</span>
+              <span>{collaborator.role} · {collaborator.active ? 'Active' : 'Inactive'}</span>
+            </div>
+          </details>
+          <button className="secondary-button" type="button" onClick={() => {
+            signOut()
+            navigate('/login', { replace: true })
+          }}>Sign out</button>
         </div>
       </div>
-
-      <nav className="app-nav" aria-label="Main navigation">
-        <NavLink
-          to="/dashboard"
-          className={({ isActive }) => (
-            getNavLinkClassName(isActive)
-          )}
-        >
-          Dashboard
-        </NavLink>
-
-        <NavLink
-          to="/projects"
-          className={({ isActive }) => (
-            getNavLinkClassName(isActive)
-          )}
-        >
-          Projects
-        </NavLink>
-
-        <NavLink
-          to="/tasks"
-          className={({ isActive }) => (
-            getNavLinkClassName(isActive)
-          )}
-        >
-          Tasks
-        </NavLink>
-      </nav>
+      <div className="workspace-page-heading">
+        <p className="eyebrow">Workspace / {title}</p>
+        <h1>{title}</h1>
+        <p className="description app-header-description">{description}</p>
+      </div>
     </header>
   )
 }
