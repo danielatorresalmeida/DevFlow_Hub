@@ -356,5 +356,10 @@ export const portuguese: Record<string, string> = {
   "Ownership was transferred to {name}. Your project role is now Manager.": "A propriedade foi transferida para {name}. O seu papel no projeto é agora de gestor.",
   "Delete project \"{name}\"? Associated tasks will remain available without this project.": "Eliminar o projeto «{name}»? As tarefas associadas continuarão disponíveis sem este projeto.",
   "Project #": "Projeto n.º ",
-  "Task #": "Tarefa n.º "
+  "Task #": "Tarefa n.º ",
+  "tasks": "tarefas",
+  "timer": "temporizador",
+  "timers": "temporizadores",
+  "{count} active timer": "{count} temporizador ativo",
+  "{count} active timers": "{count} temporizadores ativos"
 }
