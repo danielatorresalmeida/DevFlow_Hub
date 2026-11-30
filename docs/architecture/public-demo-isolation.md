@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: guarded fixture, database-level tests, internal lease/JDBC and Spring data-source routing prototypes implemented; no public endpoint, runtime provisioning, reset or deployment implemented.
+Status: guarded fixture, database-level tests, internal lease/JDBC and Spring data-source routing prototypes and lease-bound JWT authentication components implemented; no public endpoint, runtime provisioning, reset or deployment implemented.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -63,6 +63,16 @@ This follow-up introduces a package-private `DemoRoutingDataSource` (Spring Abst
 The normal unit suite checks missing/nested/asynchronous context, exception cleanup and transaction ordering. A separate disposable CI test creates an explicit Spring JPA entity-manager factory with the existing entity mappings, uses the existing TaskRepository with Spring Data and JpaTransactionManager, and checks JdbcTemplate against the same routed database. It exercises membership-filtered reads (16 visible tasks, restricted task excluded), changes and rollback, sequential A/B switching, context cleanup and revoked lease rejection. Caches are disabled in the proof. The schema is applied separately to both slots; metadata/DDL access is disabled for this test-only factory, not for the regular application.
 
 No production bean, HTTP security filter, controllers, JWT issuer, real reset or pool configuration is changed. The scope contract requires all JDBC/JPA resources and transactions to finish synchronously before returning; resource escape, asynchronous dispatch, real connection-pool recovery and production startup validation still require explicit enforcement and tests. The proof does not yet establish isolation for all existing endpoints. Latest CI is pending.
+
+## Temporary demo JWT and visitor identity
+
+[Run 217](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46505822177) at `4db5bc6` passed backend, frontend and PostgreSQL integration, including the dedicated Spring/JPA routing proof. Browser QA was cancelled, so this is not a complete four-job approval.
+
+This increment implements `DemoSessionTokens` and `DemoSessionAccess` as internal, non-registered components. The codec requires a demo-only signing key and issuer, HS256, exact audience, positive numeric subject, lease UUID, slot, generation and expiry. The lease registry uses whole-second expiry to match JWT precision; decoded credentials still require an active lease permit. The access boundary allocates a READY slot, looks up the active synthetic USER visitor inside that database, and issues a response compatible with the existing LoginResponse. On every subsequent call it validates the signature/claims, acquires the lease, and verifies the subject against the visitor in the routed database before invoking synchronous work. Failed allocation revokes the reserved lease. Capacity exhaustion does not create another database.
+
+Unit tests exercise signing, exact expiry, issuer/key mismatch, modified signature and rejection of ordinary tokens. A focused PostgreSQL test checks independent authenticated visitor sessions, bounded capacity, database selection, signed subject mismatch and revoked lease rejection.
+
+This is not yet a running demo profile or HTTP login endpoint. The codec must receive a genuinely distinct secret/issuer from protected configuration when wired. Normal Spring Boot security, controllers and data source remain unchanged. Actual maintenance/reset verification, connection/resource lifetime enforcement, request filters, startup configuration and public rate limits must be implemented and tested before exposure. Latest CI pending.
 
 ## Acceptance tests before any public deployment
 
