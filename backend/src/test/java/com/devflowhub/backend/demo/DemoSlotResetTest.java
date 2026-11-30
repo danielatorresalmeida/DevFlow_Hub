@@ -124,6 +124,26 @@ class DemoSlotResetTest {
         assertThat(registry.state(A)).isEqualTo(READY);
     }
 
+    @Test
+    void closedRuntimeOwnershipCannotAdmitNewWorkOrReconnect() throws Exception {
+        var registry = new DemoLeaseRegistry(Clock.systemUTC(), Duration.ofMinutes(15), 2);
+        registry.finishReset(registry.beginReset(A).orElseThrow(), true);
+        var lease = registry.allocate().orElseThrow();
+        var sourceA = source("a", "app");
+        var sourceB = source("b", "app");
+        var owner = new DemoExclusiveOwnership(sourceA, sourceB);
+        var router = new DemoRoutingDataSource(registry, sourceA, sourceB, owner::assertHeld);
+        owner.close();
+        assertThatThrownBy(() -> router.inLease(lease, () -> {
+            throw new AssertionError("Lost owner must not admit new work");
+        })).isInstanceOf(DemoExclusiveOwnership.OwnershipUnavailable.class);
+        try (var replacement = new DemoExclusiveOwnership(sourceA, sourceB)) {
+            replacement.assertHeld();
+            assertThatThrownBy(owner::assertHeld)
+                    .isInstanceOf(DemoExclusiveOwnership.OwnershipUnavailable.class);
+        }
+    }
+
     private static DemoSlotReset.Target target(String suffix) {
         return new DemoSlotReset.Target(source(suffix, "reset"), UUID.fromString(
                 required("DEVFLOW_TEST_SLOT_" + suffix.toUpperCase(java.util.Locale.ROOT) + "_MARKER")));
