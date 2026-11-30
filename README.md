@@ -154,7 +154,7 @@ npm audit
 npm audit --omit=dev
 ```
 
-Local validation on 30 November 2026 for the development candidate: 292 backend tests (H2), 53 frontend tests, lint and production build passed. npm reported zero known vulnerabilities after the lockfile update. This is not a comprehensive security audit. Workspace revision run 112 passed backend, frontend and PostgreSQL checks, including attachment lifecycle and simulated scanner replies. Latest calendar checks and protected-branch integration remain pending.
+Local validation on 30 November 2026 for the development candidate: 292 backend tests (H2), 53 frontend tests, lint and production build passed. npm reported zero known vulnerabilities after the lockfile update. This is not a comprehensive security audit. Workspace revision run 112 passed backend, frontend and PostgreSQL checks, including attachment lifecycle and simulated scanner replies. Calendar revision run 124 passed backend, frontend and PostgreSQL. Latest appearance checks and protected-branch integration remain pending.
 
 For the PostgreSQL walkthrough and scripts see [local demo](docs/DEMO.md). Historical Phase 2 evidence: [validation notes](docs/phase2-validation.md).
 
@@ -175,7 +175,7 @@ Generated build output, installed dependencies and private local configuration a
 
 The academic submission is preserved by tag `submission-2026-07-30`. Phase 2 ([#53](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/53)) and attachment metadata authorization ([#60](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/60)) are development work pending integration.
 
-Workspace navigation, dashboard, projects, Kanban, documents and attachment lifecycle are implemented in [PR #61](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/61). The latest candidate adds optional planned start and due dates, month/week calendar, project and assignee filters, overdue/unscheduled lists and task creation from a selected day. Reapply database/devflow_hub.sql before starting this revision against an existing PostgreSQL database. Next: theme, internationalisation, visual review and an isolated public demo. See [release readiness](https://github.com/danielatorresalmeida/DevFlow_Hub/issues/59).
+Workspace navigation, dashboard, projects, Kanban, documents and attachment lifecycle are implemented in [PR #61](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/61). The latest candidate adds optional planned start and due dates, month/week calendar, project and assignee filters, overdue/unscheduled lists and task creation from a selected day. Reapply database/devflow_hub.sql before starting this revision against an existing PostgreSQL database. Appearance now supports light, dark and system preferences stored locally in the browser, including on the sign-in page. Next: internationalisation, visual review and an isolated public demo. See [release readiness](https://github.com/danielatorresalmeida/DevFlow_Hub/issues/59).
 
 No public deployment is currently claimed.
 
