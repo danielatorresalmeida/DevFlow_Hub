@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: guarded fixture, database-level tests, internal routing/JWT components and transactional reset prototype implemented; no public endpoint, automatic reset scheduling or deployment implemented.
+Status: guarded fixture, internal routing/JWT components, transactional reset and closed local validation profile with scheduled maintenance implemented; no public endpoint or deployment implemented. Current revision pending CI.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -85,6 +85,18 @@ The reset increment extracts the canonical fixture into `backend/src/main/resour
 The disposable CI script provisions distinct maintenance identities with explicit SELECT/INSERT/TRUNCATE grants on the fixture tables, sequence usage and read-only access to the protected marker. A focused PostgreSQL test checks incorrect marker refusal without data loss, restoration of changed/created/deleted content, unchanged other slot, active/in-flight reset refusal, stale lease rejection, quarantine for unexpected attachment metadata and application-role marker denial. It runs after the other proofs so reset cannot invalidate their canaries. Latest CI pending.
 
 Before wiring this into a public deployment, enforce single-instance/exclusive maintenance ownership, connection lifetime and pool shutdown/draining, verify separate deployment/cluster permissions and storage state, add bounded retry/scheduling and operational failure tests, and integrate the Spring Boot profile and HTTP security chain. No scheduler currently invokes the reset automatically; no real user databases are touched. This increment does not publish a public endpoint.
+
+## Closed Spring Boot validation profile and scheduled maintenance
+
+[Run 229](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46507219294) passed backend, frontend and Browser QA but the PostgreSQL job failed on a malformed dollar-quoted fixture guard. The delimiter was corrected in `fea442f`; the isolated correction run 230 was superseded/cancelled. The reset proof must pass on the current revision before claiming it is verified.
+
+The new `demo-validation` profile is strictly local and opt-in (`DEVFLOW_DEMO_ENABLED=true`). It binds to 127.0.0.1, requires explicit allowlisted local PostgreSQL URLs, app/reset passwords, protected slot markers and distinct JWT secrets/issuers. The routed data source has no fallback; startup verifies the two application connection identities. SQL init, schema generation, open-in-view, ordinary administrator bootstrap, attachment transfers and attachment cleanup are disabled. The profile uses unpooled, timeout-configured connections; regular application configuration is unchanged. All HTTP paths, including ordinary login and future demo allocation, are denied by a dedicated security chain. This is not a public deployment profile.
+
+`DemoMaintenance` runs after startup and then periodically (30 seconds by default), attempting reset only for quarantined or draining slots. It tries each slot at most once per tick, allows three consecutive failures before requiring intervention/restart, and never logs credentials or markers. The reset transaction takes a per-database advisory transaction lock to prevent simultaneous reset transactions. This lock does NOT establish cross-process ownership of visitor leases: a hosted configuration must enforce that boundary separately. The current local validation profile must not be used by multiple processes sharing slots.
+
+The CI script executes the reset proof and then `DemoRuntimeProfileTest` against the disposable service. The latter starts the actual Boot context with a random local port, waits for scheduled readiness, verifies denied HTTP requests, allocates two sessions internally, changes A, revokes A, verifies automatic restoration and old-token rejection while B remains leased. Unit tests cover bounded failure attempts and missing explicit opt-in. The latest candidate is pending CI.
+
+Remaining gates: confirm all four jobs and focused tests, enforce complete request/transaction/pool ownership and resource budgets, add a separate hosted runtime profile and HTTP session security boundary with all-endpoint integration tests, then frontend integration and hosting. Never enable public access using the closed validation profile or run reset tests on ordinary databases.
 
 ## Acceptance tests before any public deployment
 
