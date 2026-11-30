@@ -143,6 +143,7 @@ export function TasksPage() {
   )
   const [isCreateOpen, setIsCreateOpen] =
     useState(false)
+  const [defaultStatus, setDefaultStatus] = useState<TaskStatus>('PENDING')
   const [operationMessage, setOperationMessage] =
     useState<string | null>(null)
 
@@ -379,19 +380,12 @@ export function TasksPage() {
         >
           {!isLoading && !errorMessage && (
             <div className="task-management-toolbar">
-              <div>
-                <p className="eyebrow">
-                  {translate("Task management")}
-                </p>
-                <p>
-                  {translate("Create personal tasks or assign work inside projects you can contribute to.")}
-                </p>
-              </div>
 
               <button
                 className="task-action-button task-action-button--primary"
                 type="button"
                 onClick={() => {
+                  setDefaultStatus('PENDING')
                   setIsCreateOpen((current) => !current)
                   setOperationMessage(null)
                 }}
@@ -410,6 +404,8 @@ export function TasksPage() {
                 mode="create"
                 session={session}
                 projects={projects}
+                defaultStatus={defaultStatus}
+                defaultProjectId={projectFilter !== 'all' && projectFilter !== 'personal' && ['OWNER','MANAGER','CONTRIBUTOR'].includes(membershipRoles.get(Number(projectFilter)) ?? '') ? Number(projectFilter) : undefined}
                 onSaved={handleTaskCreated}
                 onCancel={() => {
                   setIsCreateOpen(false)
@@ -551,6 +547,7 @@ export function TasksPage() {
                               {movingId === task.id && <small role="status">{translate("Saving…")}</small>}
                             </article>
                           ))}
+                          <button type="button" className="kanban-add" aria-label={translate("Add task in {status}", { status: formatLabel(status) })} disabled={isCreateOpen} onClick={() => { setDefaultStatus(status); setIsCreateOpen(true); setOperationMessage(null); window.scrollTo({ top: 0, behavior: "auto" }) }}>+ {translate("New task")}</button>
                         </section>
                       )
                     })}
