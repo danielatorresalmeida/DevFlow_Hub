@@ -2074,3 +2074,30 @@ h1 {
 .workspace-tasks :is(button, input, select, a):focus-visible { outline: 3px solid #3859b7; outline-offset: 3px; }
 @media (max-width: 1050px) { .kanban-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .kanban-board { grid-template-columns: minmax(0, 1fr); } .kanban-column { min-height: 100px; } }
+
+/* Document workspace */
+.workspace-documents { display: grid; gap: 16px; padding: clamp(14px, 2.5vw, 24px); background: white; border: 1px solid var(--workspace-line); border-radius: 12px; min-width: 0; }
+.document-heading, .document-card-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.document-heading h2, .document-editor h3, .document-attachments h4 { margin: 0; }
+.document-heading .eyebrow { margin-bottom: 6px; }
+.document-heading p:last-child { color: #526071; margin: 8px 0 0; font-size: .88rem; line-height: 1.5; }
+.document-hint { margin: 0; font-size: .8rem; color: #526071; line-height: 1.5; }
+.document-search, .document-editor label { display: grid; gap: 6px; font-size: .85rem; font-weight: 650; color: #344054; }
+.document-search input, .document-editor input, .document-editor textarea { width: 100%; padding: 10px 12px; border: 1px solid #cfd6df; border-radius: 8px; background: white; color: var(--workspace-ink); min-width: 0; }
+.document-editor textarea { resize: vertical; line-height: 1.6; }
+.document-editor { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--workspace-line); border-radius: 10px; background: #f8faff; }
+.document-list { display: grid; gap: 10px; }
+.document-card { display: grid; gap: 16px; border: 1px solid var(--workspace-line); border-radius: 10px; padding: 14px; min-width: 0; }
+.document-open { color: #29499f; font-weight: 700; text-align: left; background: transparent; padding: 8px 0; border: none; cursor: pointer; overflow-wrap: anywhere; min-width: 0; flex: 1 1 160px; }
+.document-open:hover { text-decoration: underline; }
+.document-open::before { content: '▸'; margin-right: 8px; }
+.document-open[aria-expanded="true"]::before { content: '▾'; }
+.document-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.document-content { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; margin: 0; color: #344054; }
+.document-attachments { display: grid; gap: 8px; padding: 12px; border-radius: 8px; background: #f4f6fa; }
+.document-attachments p { margin: 0; font-size: .82rem; color: #526071; }
+.document-attachments ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.document-attachments li { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.document-attachments li span { font-size: .78rem; color: #526071; }
+.workspace-documents :is(input, textarea, button):focus-visible { outline: 3px solid #3859b7; outline-offset: 3px; }
+@media (max-width: 560px) { .document-actions button { padding: 8px 12px; } .document-heading { align-items: stretch; } }
