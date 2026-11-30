@@ -1,3 +1,4 @@
+import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createDocument, deleteAttachment, deleteDocument, getAttachments, getDocuments, updateDocument, uploadAttachment } from '../api/documentsApi'
@@ -17,10 +18,11 @@ interface Props {
 }
 
 function errorText(error: unknown) {
-  return error instanceof Error ? error.message : 'The request could not be completed.'
+  return error instanceof Error ? error.message : translate("The request could not be completed.")
 }
 
 function AttachmentList({ documentId, session, canManage }: { documentId: number; session: AuthSession; canManage: boolean }) {
+  useLanguage()
   const [attachments, setAttachments] = useState<AttachmentMetadata[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -50,7 +52,7 @@ function AttachmentList({ documentId, session, canManage }: { documentId: number
   }
 
   async function removeAttachment(item: AttachmentMetadata) {
-    if (!canManage || running.current || !window.confirm(`Delete "${item.originalFilename}"? This cannot be undone.`)) return
+    if (!canManage || running.current || !window.confirm(translate('Delete "{name}"? This cannot be undone.', { name: item.originalFilename }))) return
     running.current = true
     setBusy(true); setActionError(null); setNotice(null)
     try {
@@ -88,23 +90,23 @@ function AttachmentList({ documentId, session, canManage }: { documentId: number
   }, [documentId, session])
   return (
     <div className="document-attachments">
-      <h4>Attachments</h4>
-      {error ? <p role="alert">{error}</p> : attachments === null ? <p>Loading attachments…</p> :
-        attachments.length === 0 ? <p>No attachments.</p> :
+      <h4>{translate("Attachments")}</h4>
+      {error ? <p role="alert">{translate(error ?? '')}</p> : attachments === null ? <p>{translate("Loading attachments…")}</p> :
+        attachments.length === 0 ? <p>{translate("No attachments.")}</p> :
           <ul>{attachments.map((item) => <li key={item.id}>
             <strong>{item.originalFilename}</strong>
-            <span>{item.contentType ?? 'Unknown type'} · {item.sizeBytes.toLocaleString()} bytes</span>
-            <button type="button" className="secondary-button" disabled={busy} onClick={() => void download(item)} aria-label={`Download ${item.originalFilename}`}>Download</button>
-            {canManage && <button type="button" className="task-action-button task-action-button--danger" disabled={busy} onClick={() => void removeAttachment(item)} aria-label={`Delete ${item.originalFilename}`}>Delete attachment</button>}
+            <span>{item.contentType ?? translate("Unknown type")} · {item.sizeBytes.toLocaleString(getLanguage())} bytes</span>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => void download(item)} aria-label={translate("Download {name}", { name: item.originalFilename })}>{translate("Download")}</button>
+            {canManage && <button type="button" className="task-action-button task-action-button--danger" disabled={busy} onClick={() => void removeAttachment(item)} aria-label={translate("Delete {name}", { name: item.originalFilename })}>{translate("Delete attachment")}</button>}
           </li>)}</ul>}
       {canManage && attachments !== null && !error && <form className="document-editor" onSubmit={(event) => void upload(event)}>
-        <label>Attach file<input ref={inputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
-        <p className="document-hint">PDF, PNG, JPEG, DOCX or UTF-8 TXT · maximum 10 MiB per file, 20 files and 50 MiB per document.</p>
-        <button type="submit" className="task-action-button task-action-button--primary" disabled={!file || busy}>Upload file</button>
+        <label>{translate("Attach file")}<input ref={inputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} /></label>
+        <p className="document-hint">{translate("PDF, PNG, JPEG, DOCX or UTF-8 TXT · maximum 10 MiB per file, 20 files and 50 MiB per document.")}</p>
+        <button type="submit" className="task-action-button task-action-button--primary" disabled={!file || busy}>{translate("Upload file")}</button>
       </form>}
-      {actionError && <p className="form-error" role="alert">{actionError}</p>}
-      {notice && <p role="status">{notice}</p>}
-      <p className="document-hint">Only download files from trusted collaborators. Older metadata-only attachments may not have content.</p>
+      {actionError && <p className="form-error" role="alert">{translate(actionError ?? '')}</p>}
+      {notice && <p role="status">{translate(notice ?? '')}</p>}
+      <p className="document-hint">{translate("Only download files from trusted collaborators. Older metadata-only attachments may not have content.")}</p>
     </div>
   )
 }
@@ -115,6 +117,7 @@ export function DocumentsPanel(props: Props) {
 }
 
 function DocumentWorkspace({ kind, parentId, projectId, standaloneAssigneeId, projectRole, session }: Props) {
+  useLanguage()
   const headingId = useId()
   const [documents, setDocuments] = useState<WorkspaceDocument[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -197,7 +200,7 @@ function DocumentWorkspace({ kind, parentId, projectId, standaloneAssigneeId, pr
   }
 
   async function remove(doc: WorkspaceDocument) {
-    if (inFlight.current || !canManage || !window.confirm(`Delete "${doc.title}" and its attachments? This cannot be undone.`)) return
+    if (inFlight.current || !canManage || !window.confirm(translate('Delete "{name}" and its attachments? This cannot be undone.', { name: doc.title }))) return
     inFlight.current = true
     setBusy(true)
     setActionError(null)
@@ -216,40 +219,40 @@ function DocumentWorkspace({ kind, parentId, projectId, standaloneAssigneeId, pr
   return (
     <section className="workspace-documents" aria-labelledby={headingId} aria-busy={busy}>
       <div className="document-heading">
-        <div><p className="eyebrow">Knowledge workspace</p><h2 id={headingId}>Documents</h2>
-          <p>Keep notes, decisions and reference material with this {kind === 'projects' ? 'project' : 'task'}.</p></div>
+        <div><p className="eyebrow">{translate("Knowledge workspace")}</p><h2 id={headingId}>{translate("Documents")}</h2>
+          <p>{translate('Keep notes, decisions and reference material with this {kind}.', { kind: translate(kind === 'projects' ? 'project' : 'task') })}</p></div>
         {canCreate && documents !== null && !loadError &&
-          <button type="button" className="task-action-button task-action-button--primary" disabled={busy || editor !== null} onClick={() => startEditor()}>New document</button>}
+          <button type="button" className="task-action-button task-action-button--primary" disabled={busy || editor !== null} onClick={() => startEditor()}>{translate("New document")}</button>}
       </div>
       {loadError ? <div role="alert" className="dashboard-state dashboard-state--error">
-        <p>{loadError}</p><button className="secondary-button" type="button" onClick={() => { setLoadError(null); setDocuments(null); setReload((value) => value + 1) }}>Retry documents</button>
-      </div> : documents === null ? <p>Loading documents…</p> : <>
-        <p className="document-hint">{canManage ? 'Create, edit and delete documents.' : canCreate ? 'You can create and read documents.' : 'Read-only access.'}</p>
-        <label className="document-search">Search documents
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title or content" />
+        <p>{translate(loadError ?? '')}</p><button className="secondary-button" type="button" onClick={() => { setLoadError(null); setDocuments(null); setReload((value) => value + 1) }}>{translate("Retry documents")}</button>
+      </div> : documents === null ? <p>{translate("Loading documents…")}</p> : <>
+        <p className="document-hint">{canManage ? translate("Create, edit and delete documents.") : canCreate ? translate("You can create and read documents.") : translate("Read-only access.")}</p>
+        <label className="document-search">{translate("Search documents")}
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={translate("Title or content")} />
         </label>
         {editor !== null && maySave && <form className="document-editor" onSubmit={(event) => void save(event)}>
-          <h3>{editor === 'new' ? 'New document' : 'Edit document'}</h3>
-          <label>Title<input required maxLength={150} value={title} disabled={busy} onChange={(event) => setTitle(event.target.value)} /></label>
-          <label>Content<textarea rows={7} value={content} disabled={busy} onChange={(event) => setContent(event.target.value)} placeholder="Write your notes…" /></label>
+          <h3>{editor === 'new' ? translate("New document") : translate("Edit document")}</h3>
+          <label>{translate("Title")}<input required maxLength={150} value={title} disabled={busy} onChange={(event) => setTitle(event.target.value)} /></label>
+          <label>{translate("Content")}<textarea rows={7} value={content} disabled={busy} onChange={(event) => setContent(event.target.value)} placeholder={translate("Write your notes…")} /></label>
           <div className="document-actions">
-            <button type="submit" className="task-action-button task-action-button--primary" disabled={busy}>{busy ? 'Saving…' : 'Save document'}</button>
-            <button type="button" className="secondary-button" disabled={busy} onClick={() => { setEditor(null); setActionError(null) }}>Cancel</button>
+            <button type="submit" className="task-action-button task-action-button--primary" disabled={busy}>{busy ? translate("Saving…") : translate("Save document")}</button>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => { setEditor(null); setActionError(null) }}>{translate("Cancel")}</button>
           </div>
         </form>}
-        {actionError && <p className="form-error" role="alert">{actionError}</p>}
-        {notice && <p role="status" className="task-action-message task-action-message--success">{notice}</p>}
-        {visible.length === 0 && <p className="dashboard-empty-state">{documents.length === 0 ? 'No documents yet.' : 'No matching documents.'}</p>}
+        {actionError && <p className="form-error" role="alert">{translate(actionError ?? '')}</p>}
+        {notice && <p role="status" className="task-action-message task-action-message--success">{translate(notice ?? '')}</p>}
+        {visible.length === 0 && <p className="dashboard-empty-state">{documents.length === 0 ? translate("No documents yet.") : translate("No matching documents.")}</p>}
         <div className="document-list">
           {visible.map((doc) => <article key={doc.id} className="document-card">
             <div className="document-card-header">
               <button type="button" className="document-open" aria-expanded={openedId === doc.id} onClick={() => setOpenedId((current) => current === doc.id ? null : doc.id)}>{doc.title}</button>
               {canManage && <div className="document-actions">
-                <button className="secondary-button" type="button" disabled={busy || editor !== null} onClick={() => startEditor(doc)} aria-label={`Edit ${doc.title}`}>Edit</button>
-                <button className="task-action-button task-action-button--danger" type="button" disabled={busy || editor !== null} onClick={() => void remove(doc)} aria-label={`Delete ${doc.title}`}>Delete</button>
+                <button className="secondary-button" type="button" disabled={busy || editor !== null} onClick={() => startEditor(doc)} aria-label={translate("Edit {name}", { name: doc.title })}>{translate("Edit")}</button>
+                <button className="task-action-button task-action-button--danger" type="button" disabled={busy || editor !== null} onClick={() => void remove(doc)} aria-label={translate("Delete {name}", { name: doc.title })}>{translate("Delete")}</button>
               </div>}
             </div>
-            {openedId === doc.id && <><p className="document-content">{doc.content || 'No content.'}</p><AttachmentList key={doc.id} documentId={doc.id} session={session} canManage={canManage} /></>}
+            {openedId === doc.id && <><p className="document-content">{doc.content || translate("No content.")}</p><AttachmentList key={doc.id} documentId={doc.id} session={session} canManage={canManage} /></>}
           </article>)}
         </div>
       </>}
