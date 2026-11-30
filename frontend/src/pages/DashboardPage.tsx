@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 
 import {
   ApiClientError,
@@ -80,7 +81,7 @@ function RecentTask({ task }: {
   return (
     <li className="dashboard-list-item">
       <div className="dashboard-list-main">
-        <strong>{task.title}</strong>
+        <Link className="workspace-item-link" to={`/tasks/${task.id}`}>{task.title}</Link>
         <span>Assigned to {task.assigneeName}</span>
       </div>
 
@@ -105,7 +106,7 @@ function UpcomingProject({ project }: {
   return (
     <li className="dashboard-list-item">
       <div className="dashboard-list-main">
-        <strong>{project.name}</strong>
+        <Link className="workspace-item-link" to={`/projects/${project.id}`}>{project.name}</Link>
         <span>Managed by {project.managerName}</span>
       </div>
 
@@ -153,7 +154,7 @@ export function DashboardPage() {
           controller.signal,
         )
 
-        setSummary(response)
+        if (!controller.signal.aborted) setSummary(response)
       } catch (error) {
         if (controller.signal.aborted) {
           return
@@ -197,45 +198,12 @@ export function DashboardPage() {
   }
 
   return (
-    <main className="page">
+    <main className="page workspace-dashboard">
       <section className="card card--wide">
         <AppHeader
           title="Dashboard"
-          description={`Welcome, ${collaborator.name}.`}
+          description={`Welcome, ${collaborator.name}. Here is the current state of your workspace.`}
         />
-
-        <section
-          className="account-panel"
-          aria-labelledby="account-heading"
-        >
-          <h2 id="account-heading">
-            Authenticated account
-          </h2>
-
-          <dl className="account-details">
-            <div>
-              <dt>Name</dt>
-              <dd>{collaborator.name}</dd>
-            </div>
-
-            <div>
-              <dt>Email</dt>
-              <dd>{collaborator.email}</dd>
-            </div>
-
-            <div>
-              <dt>Role</dt>
-              <dd>{collaborator.role}</dd>
-            </div>
-
-            <div>
-              <dt>Status</dt>
-              <dd>
-                {collaborator.active ? 'Active' : 'Inactive'}
-              </dd>
-            </div>
-          </dl>
-        </section>
 
         <div
           className="dashboard-content"
@@ -281,88 +249,63 @@ export function DashboardPage() {
                   </div>
                 </div>
 
-                <div className="metrics-grid">
-                  <article className="metric-card">
-                    <span>Collaborators</span>
-                    <strong>{summary.collaboratorCount}</strong>
-                  </article>
-
-                  <article className="metric-card">
-                    <span>Projects</span>
+                <div className="metrics-grid workspace-metrics">
+                  <Link className="metric-card workspace-metric-link" to="/projects">
+                    <span>Accessible projects</span>
                     <strong>{summary.projectCount}</strong>
-                  </article>
-
-                  <article className="metric-card">
-                    <span>Tasks</span>
+                    <small>View projects <span aria-hidden="true">→</span></small>
+                  </Link>
+                  <Link className="metric-card workspace-metric-link" to="/tasks">
+                    <span>Visible tasks</span>
                     <strong>{summary.taskCount}</strong>
-                  </article>
-
+                    <small>View tasks <span aria-hidden="true">→</span></small>
+                  </Link>
                   <article className="metric-card">
-                    <span>Programs</span>
-                    <strong>{summary.programCount}</strong>
-                    <small>Management UI planned</small>
+                    <span>Completed tasks</span>
+                    <strong>{summary.completedTaskCount}</strong>
+                    <small>Of {summary.taskCount} visible tasks</small>
                   </article>
-
                   <article className="metric-card">
                     <span>Tracked time</span>
-                    <strong>
-                      {formatTrackedTime(
-                        summary.trackedTimeSeconds,
-                      )}
-                    </strong>
+                    <strong>{formatTrackedTime(summary.trackedTimeSeconds)}</strong>
+                    <small>Across visible tasks</small>
                   </article>
                 </div>
               </section>
 
-              <section
-                className="dashboard-section"
-                aria-labelledby="task-status-heading"
-              >
+              <section className="dashboard-section workspace-progress-panel" aria-labelledby="task-status-heading">
                 <div className="dashboard-section-heading">
                   <div>
                     <p className="eyebrow">Task workflow</p>
-                    <h2 id="task-status-heading">
-                      Tasks by status
-                    </h2>
+                    <h2 id="task-status-heading">Tasks by status</h2>
                   </div>
+                  <span className="workspace-progress-label">{summary.taskCount > 0
+                    ? Math.round(summary.completedTaskCount / summary.taskCount * 100)
+                    : 0}% completed</span>
                 </div>
-
+                <div className="workspace-progress-track" aria-hidden="true">
+                  {[
+                    ['pending', summary.pendingTaskCount],
+                    ['in-progress', summary.inProgressTaskCount],
+                    ['review', summary.reviewTaskCount],
+                    ['completed', summary.completedTaskCount],
+                  ].map(([status, count]) => (
+                    <span key={status} className={`workspace-progress-segment workspace-progress-segment--${status}`}
+                      style={{ flexGrow: Number(count), flexBasis: 0 }} />
+                  ))}
+                </div>
                 <div className="task-status-grid">
-                  <article className="status-summary-card">
-                    <span className="status-badge status-badge--pending">
-                      Pending
-                    </span>
-                    <strong>
-                      {summary.pendingTaskCount}
-                    </strong>
-                  </article>
-
-                  <article className="status-summary-card">
-                    <span className="status-badge status-badge--in-progress">
-                      In progress
-                    </span>
-                    <strong>
-                      {summary.inProgressTaskCount}
-                    </strong>
-                  </article>
-
-                  <article className="status-summary-card">
-                    <span className="status-badge status-badge--review">
-                      Review
-                    </span>
-                    <strong>
-                      {summary.reviewTaskCount}
-                    </strong>
-                  </article>
-
-                  <article className="status-summary-card">
-                    <span className="status-badge status-badge--completed">
-                      Completed
-                    </span>
-                    <strong>
-                      {summary.completedTaskCount}
-                    </strong>
-                  </article>
+                  {[
+                    { label: 'Pending', status: 'pending', count: summary.pendingTaskCount },
+                    { label: 'In progress', status: 'in-progress', count: summary.inProgressTaskCount },
+                    { label: 'Review', status: 'review', count: summary.reviewTaskCount },
+                    { label: 'Completed', status: 'completed', count: summary.completedTaskCount },
+                  ].map(({ label, status, count }) => (
+                    <article key={status} className="status-summary-card">
+                      <span className={getStatusClassName(status)}>{label}</span>
+                      <strong>{count}</strong>
+                    </article>
+                  ))}
                 </div>
               </section>
 
@@ -378,6 +321,7 @@ export function DashboardPage() {
                         Recent tasks
                       </h2>
                     </div>
+                    <Link className="workspace-item-link" to="/tasks">View all tasks</Link>
                   </div>
 
                   {summary.recentTasks.length === 0 ? (
@@ -407,6 +351,7 @@ export function DashboardPage() {
                         Upcoming projects
                       </h2>
                     </div>
+                    <Link className="workspace-item-link" to="/projects">View all projects</Link>
                   </div>
 
                   {summary.upcomingProjects.length === 0 ? (
@@ -427,6 +372,11 @@ export function DashboardPage() {
                   )}
                 </section>
               </div>
+              <section className="workspace-directory" aria-label="Organisation totals">
+                <p><strong>Organisation totals</strong> · Not limited to your projects</p>
+                <span>Collaborators <strong>{summary.collaboratorCount}</strong></span>
+                <span>Internal programs <strong>{summary.programCount}</strong> · Management UI planned</span>
+              </section>
             </>
           )}
         </div>
