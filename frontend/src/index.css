@@ -2405,7 +2405,7 @@ h1 {
 .calendar-day, .calendar-weekday { border-right: 1px solid var(--workspace-line); border-bottom: 1px solid var(--workspace-line); }
 .calendar-day:nth-child(7n), .calendar-weekday:nth-child(7n) { border-right: 0; }
 .calendar-day { min-height: 112px; padding: 9px; }
-.calendar-day--outside .calendar-day-number { color: var(--theme-muted); opacity: .8; }
+.calendar-day--outside .calendar-day-number:not([aria-current="date"]) { color: var(--theme-muted); opacity: 1; }
 .calendar-chip, .calendar-task { font-size: .85rem; line-height: 1.4; }
 .calendar-hint, .calendar-agenda p { font-size: .875rem; }
 .calendar-agenda section { background: var(--theme-surface); }
