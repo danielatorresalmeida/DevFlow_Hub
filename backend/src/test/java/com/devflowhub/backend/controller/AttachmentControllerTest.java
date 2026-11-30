@@ -4,6 +4,7 @@ import com.devflowhub.backend.entity.Attachment;
 import com.devflowhub.backend.exception.ApiExceptionHandler;
 import com.devflowhub.backend.exception.ResourceNotFoundException;
 import com.devflowhub.backend.service.AttachmentService;
+import com.devflowhub.backend.service.AttachmentFileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,13 +27,16 @@ class AttachmentControllerTest {
     @Mock
     private AttachmentService attachmentService;
 
+    @Mock
+    private AttachmentFileService files;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders
                 .standaloneSetup(
-                        new AttachmentController(attachmentService)
+                        new AttachmentController(attachmentService, files)
                 )
                 .setControllerAdvice(new ApiExceptionHandler())
                 .build();
