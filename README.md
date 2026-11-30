@@ -18,7 +18,7 @@ Real screenshots from the September 2026 local PostgreSQL demonstration; not a l
 - Project and task management with team memberships, role-based permissions and ownership transfer.
 - Personal task timers and tracked work time.
 - PostgreSQL persistence and an authenticated dashboard.
-- Document CRUD and attachment metadata reads through the API on the development candidate; no document UI or file-content endpoints yet.
+- On the workspace candidate, project/task document panels support text notes, search, permission-aware CRUD and attachment metadata. File upload/download are not available yet.
 
 ## Architecture
 
@@ -154,7 +154,7 @@ npm audit
 npm audit --omit=dev
 ```
 
-Local validation on 30 November 2026 for the development candidate: 292 backend tests (H2), 53 frontend tests, lint and production build passed. npm reported zero known vulnerabilities after the lockfile update. This is not a comprehensive security audit; PostgreSQL validation on the updated revision and protected-branch integration remain pending.
+Local validation on 30 November 2026 for the development candidate: 292 backend tests (H2), 53 frontend tests, lint and production build passed. npm reported zero known vulnerabilities after the lockfile update. This is not a comprehensive security audit; Fresh PostgreSQL schema, document/attachment authorization and Kanban state changes passed CI on the preceding workspace revision (run 72). Latest document UI checks and protected-branch integration remain pending.
 
 For the PostgreSQL walkthrough and scripts see [local demo](docs/DEMO.md). Historical Phase 2 evidence: [validation notes](docs/phase2-validation.md).
 
@@ -175,7 +175,7 @@ Generated build output, installed dependencies and private local configuration a
 
 The academic submission is preserved by tag `submission-2026-07-30`. Phase 2 ([#53](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/53)) and attachment metadata authorization ([#60](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/60)) are development work pending integration.
 
-Next: reconcile protected branches, validate PostgreSQL, improve the interface, add document management and task planning, internationalise and prepare an isolated public demo. See [release readiness](https://github.com/danielatorresalmeida/DevFlow_Hub/issues/59).
+Workspace navigation, dashboard, project filters and Kanban are under development in [PR #61](https://github.com/danielatorresalmeida/DevFlow_Hub/pull/61); document panels are implemented there pending latest checks. Next: secure file content, task planning, internationalisation, visual review and an isolated public demo. See [release readiness](https://github.com/danielatorresalmeida/DevFlow_Hub/issues/59).
 
 No public deployment is currently claimed.
 
