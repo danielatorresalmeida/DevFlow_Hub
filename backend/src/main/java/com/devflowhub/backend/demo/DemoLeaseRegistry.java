@@ -16,6 +16,7 @@ import java.util.UUID;
 final class DemoLeaseRegistry {
     enum Slot { A, B }
     enum State { READY, LEASED, DRAINING, RESETTING, QUARANTINED }
+    enum Charge { ACCEPTED, UNAVAILABLE, LIMIT_REACHED }
 
     record Lease(Slot slot, UUID id, UUID generation, Instant expiresAt) {}
     record ResetTicket(Slot slot, UUID generation) {}
@@ -25,14 +26,22 @@ final class DemoLeaseRegistry {
         UUID generation;
         Lease lease;
         int inFlight;
+        int requests;
+        int writes;
     }
 
     private final EnumMap<Slot, Entry> entries = new EnumMap<>(Slot.class);
     private final Clock clock;
     private final Duration ttl;
     private final int maxInFlightPerSlot;
+    private final int maxRequests;
+    private final int maxWrites;
 
     DemoLeaseRegistry(Clock clock, Duration ttl, int maxInFlightPerSlot) {
+        this(clock, ttl, maxInFlightPerSlot, 600, 120);
+    }
+
+    DemoLeaseRegistry(Clock clock, Duration ttl, int maxInFlightPerSlot, int maxRequests, int maxWrites) {
         this.clock = Objects.requireNonNull(clock);
         this.ttl = Objects.requireNonNull(ttl);
         if (ttl.compareTo(Duration.ofSeconds(1)) < 0 || ttl.getNano() != 0
@@ -43,6 +52,11 @@ final class DemoLeaseRegistry {
             throw new IllegalArgumentException("Invalid per-slot request capacity");
         }
         this.maxInFlightPerSlot = maxInFlightPerSlot;
+        if (maxRequests < 1 || maxWrites < 1 || maxWrites > maxRequests || maxRequests > 10000) {
+            throw new IllegalArgumentException("Invalid demo request budget");
+        }
+        this.maxRequests = maxRequests;
+        this.maxWrites = maxWrites;
         for (Slot slot : Slot.values()) entries.put(slot, new Entry());
     }
 
@@ -53,6 +67,8 @@ final class DemoLeaseRegistry {
             expire(entry, now);
             if (entry.state == State.READY) {
                 entry.lease = new Lease(slot, UUID.randomUUID(), entry.generation, now.plus(ttl).truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
+                entry.requests = 0;
+                entry.writes = 0;
                 entry.state = State.LEASED;
                 return Optional.of(entry.lease);
             }
@@ -70,6 +86,22 @@ final class DemoLeaseRegistry {
         }
         entry.inFlight++;
         return Optional.of(new Permit(lease.slot()));
+    }
+
+    /** Charge authenticated HTTP attempts, before controller or database access.
+     * Counters are per lease, atomic and never refunded after a failed request.
+     */
+    synchronized Charge charge(Lease lease, boolean write) {
+        if (lease == null || lease.slot() == null) return Charge.UNAVAILABLE;
+        Entry entry = entries.get(lease.slot());
+        expire(entry, clock.instant());
+        if (entry.state != State.LEASED || !lease.equals(entry.lease)) return Charge.UNAVAILABLE;
+        if (entry.requests >= maxRequests || (write && entry.writes >= maxWrites)) {
+            return Charge.LIMIT_REACHED;
+        }
+        entry.requests++;
+        if (write) entry.writes++;
+        return Charge.ACCEPTED;
     }
 
     synchronized boolean revoke(Lease lease) {
