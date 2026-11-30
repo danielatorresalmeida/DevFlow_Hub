@@ -1,4 +1,6 @@
+import { translate, useLanguage } from '../i18n/language'
 import { NavLink, useNavigate } from 'react-router'
+import { LanguageSelector } from './LanguageSelector'
 import { ThemeSelector } from './ThemeSelector'
 import { useAuth } from '../auth/useAuth'
 
@@ -8,13 +10,14 @@ interface AppHeaderProps {
 }
 
 const destinations = [
-  { to: '/dashboard', label: 'Dashboard', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
-  { to: '/projects', label: 'Projects', icon: 'M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11H3z' },
-  { to: '/tasks', label: 'Tasks', icon: 'M9 5h12 M9 12h12 M9 19h12 M3 5l1 1 2-2 M3 12l1 1 2-2 M3 19l1 1 2-2' },
-  { to: '/calendar', label: 'Calendar', icon: 'M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4' },
+  { to: '/dashboard', label: translate("Dashboard"), icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { to: '/projects', label: translate("Projects"), icon: 'M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11H3z' },
+  { to: '/tasks', label: translate("Tasks"), icon: 'M9 5h12 M9 12h12 M9 19h12 M3 5l1 1 2-2 M3 12l1 1 2-2 M3 19l1 1 2-2' },
+  { to: '/calendar', label: translate("Calendar"), icon: 'M3 5h18v16H3z M3 10h18 M7 3v4 M17 3v4' },
 ]
 
 export function AppHeader({ title, description }: AppHeaderProps) {
+  useLanguage()
   const { session, signOut } = useAuth()
   const navigate = useNavigate()
 
@@ -27,11 +30,11 @@ export function AppHeader({ title, description }: AppHeaderProps) {
   return (
     <header className="app-header workspace-header">
       <div className="workspace-topbar">
-        <NavLink to="/dashboard" end className="workspace-brand" aria-label="DevFlow Hub home">
+        <NavLink to="/dashboard" end className="workspace-brand" aria-label={translate("DevFlow Hub home")}>
           <span className="workspace-brand-mark" aria-hidden="true">D</span>
           <span>DevFlow<span className="workspace-brand-muted"> Hub</span></span>
         </NavLink>
-        <nav className="app-nav" aria-label="Main navigation">
+        <nav className="app-nav" aria-label={translate("Main navigation")}>
           {destinations.map(({ to, label, icon }) => (
             <NavLink key={to} to={to} end={to === '/dashboard'}
               className={({ isActive }) => isActive ? 'app-nav-link app-nav-link--active' : 'app-nav-link'}>
@@ -39,29 +42,29 @@ export function AppHeader({ title, description }: AppHeaderProps) {
                 strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d={icon} />
               </svg>
-              {label}
+              {translate(label)}
             </NavLink>
           ))}
         </nav>
         <div className="app-header-account">
-          <ThemeSelector />
+          <LanguageSelector /><ThemeSelector />
           <span className="workspace-avatar" aria-hidden="true">{initials}</span>
           <details className="workspace-account">
             <summary>{collaborator.name}</summary>
             <div className="workspace-account-popover">
               <strong>{collaborator.name}</strong>
               <span>{collaborator.email}</span>
-              <span>{collaborator.role} · {collaborator.active ? 'Active' : 'Inactive'}</span>
+              <span>{collaborator.role} · {collaborator.active ? translate("Active") : translate("Inactive")}</span>
             </div>
           </details>
           <button className="secondary-button" type="button" onClick={() => {
             signOut()
             navigate('/login', { replace: true })
-          }}>Sign out</button>
+          }}>{translate("Sign out")}</button>
         </div>
       </div>
       <div className="workspace-page-heading">
-        <p className="eyebrow">Workspace / {title}</p>
+        <p className="eyebrow">{translate('Workspace')} / {title}</p>
         <h1>{title}</h1>
         <p className="description app-header-description">{description}</p>
       </div>
