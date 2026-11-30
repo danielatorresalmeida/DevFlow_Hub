@@ -82,6 +82,7 @@ class DemoSpringRoutingTest {
                         .isEqualTo("devflow_public_demo_b");
                 return visibleTask(tasks, jdbc).getDescription();
             }));
+            String initialA = router.inLease(a, () -> jpaTx.execute(status -> visibleTask(tasks, jdbc).getDescription()));
             router.inLease(a, () -> jpaTx.execute(status -> {
                 assertThat(jdbc.queryForObject("SELECT current_database()", String.class))
                         .isEqualTo("devflow_public_demo_a");
@@ -104,6 +105,13 @@ class DemoSpringRoutingTest {
             assertThat(router.<String>inLease(b, () -> jpaTx.execute(status ->
                     visibleTask(tasks, jdbc).getDescription()))).isEqualTo(initialB);
 
+            // Preserve the fixture for other independently ordered focused tests.
+            router.inLease(a, () -> jpaTx.execute(status -> {
+                var task = visibleTask(tasks, jdbc);
+                task.setDescription(initialA);
+                tasks.saveAndFlush(task);
+                return null;
+            }));
             assertThatThrownBy(router::getConnection).isInstanceOf(SQLException.class);
             assertThat(registry.revoke(a)).isTrue();
             assertThatThrownBy(() -> router.inLease(a, () -> jpaTx.execute(status -> tasks.count())))
