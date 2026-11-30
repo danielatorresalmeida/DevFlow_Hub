@@ -138,9 +138,19 @@ class DemoRuntimeProfileTest {
             assertThat(request(port, "POST", "/api/documents/" + doc + "/attachments", a, null, false).statusCode()).isEqualTo(403);
             assertThat(request(port, "GET", "/api/attachments/1/content", a, null, false).statusCode()).isEqualTo(403);
             assertThat(request(port, "GET", "/api/projects", "invalid-token", null, false).statusCode()).isEqualTo(401);
-            assertThat(registry.revoke(context.getBean(DemoSessionTokens.class).decode(a).lease())).isTrue();
+            assertThat(request(port, "POST", "/api/tasks", a,
+                    "{\"description\":\"" + "x".repeat(32768) + "\"}", false).statusCode()).isEqualTo(413);
+            assertThat(request(port, "POST", "/api/demo/session/end", null, null, false).statusCode()).isEqualTo(401);
+            assertThat(request(port, "POST", "/api/demo/session/end", a, "{}", false).statusCode()).isEqualTo(400);
+            assertThat(request(port, "POST", "/api/demo/session/end", a, null, false).statusCode()).isEqualTo(204);
             assertThat(request(port, "GET", "/api/projects", a, null, false).statusCode()).isEqualTo(401);
             assertThat(request(port, "GET", "/api/projects", b, null, false).statusCode()).isEqualTo(200);
+            awaitReady(registry, DemoLeaseRegistry.Slot.A);
+            var next = request(port, "POST", "/api/demo/session", null, null, true);
+            assertThat(next.statusCode()).isEqualTo(200);
+            assertThat(request(port, "GET", "/api/tasks", token(next.body()), null, false).body())
+                    .contains("Review release checklist", "REVIEW");
+            assertThat(request(port, "GET", "/api/projects", a, null, false).statusCode()).isEqualTo(401);
         }
     }
 
