@@ -8,6 +8,7 @@ on:
       - codex/devflow-security-hardening
       - feature/attachment-metadata-authorization
       - feature/workspace-dashboard
+      - feature/public-demo
 
   push:
     branches:
