@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: guarded fixture, database-level tests and internal lease/JDBC routing prototype implemented; no public endpoint, runtime provisioning, reset or deployment implemented.
+Status: guarded fixture, database-level tests, internal lease/JDBC and Spring data-source routing prototypes implemented; no public endpoint, runtime provisioning, reset or deployment implemented.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -53,6 +53,16 @@ The next increment adds package-private, non-Spring-wired classes:
 - `DemoPostgresRoutingTest`: real PostgreSQL canary reads and writes, rollback, crossed data source rejection and revoked-lease rejection. Enabled only in the dedicated disposable CI script with distinct slot credentials; skipped in the normal H2 suite. The script runs the focused Maven test after verifying grants.
 
 This is an internal proof of concept, not runtime routing. No HTTP filter, JWT claims, Spring JPA/JDBC data source wiring, actual database reset, public entry point or frontend change is included. In particular, reset success is supplied by the test caller; a future trusted maintenance implementation must actually verify the seed. Production design must still establish request/transaction lifetimes, connection pool ownership, startup checks, failure handling and the single-instance or distributed lease boundary. New CI results are pending.
+
+## Spring transaction / JPA routing increment
+
+[Run 211](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46505196609) at `42db682` passed all four jobs, including the dedicated real PostgreSQL JDBC routing test.
+
+This follow-up introduces a package-private `DemoRoutingDataSource` (Spring AbstractDataSource). A trusted synchronous lease scope is established before transaction creation; a missing context, pre-existing transaction/synchronization, nested scope or caller-selected database credentials is rejected. The thread-local scope is removed in finally; it is not inherited by child threads. Every acquired connection must match the allowlisted PostgreSQL database and current/session role. No fallback is defined.
+
+The normal unit suite checks missing/nested/asynchronous context, exception cleanup and transaction ordering. A separate disposable CI test creates an explicit Spring JPA entity-manager factory with the existing entity mappings, uses the existing TaskRepository with Spring Data and JpaTransactionManager, and checks JdbcTemplate against the same routed database. It exercises membership-filtered reads (16 visible tasks, restricted task excluded), changes and rollback, sequential A/B switching, context cleanup and revoked lease rejection. Caches are disabled in the proof. The schema is applied separately to both slots; metadata/DDL access is disabled for this test-only factory, not for the regular application.
+
+No production bean, HTTP security filter, controllers, JWT issuer, real reset or pool configuration is changed. The scope contract requires all JDBC/JPA resources and transactions to finish synchronously before returning; resource escape, asynchronous dispatch, real connection-pool recovery and production startup validation still require explicit enforcement and tests. The proof does not yet establish isolation for all existing endpoints. Latest CI is pending.
 
 ## Acceptance tests before any public deployment
 
