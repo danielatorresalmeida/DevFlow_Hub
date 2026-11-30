@@ -1,3 +1,4 @@
+import { translate, useLanguage, getLanguage } from '../i18n/language'
 import { useEffect, useState } from 'react'
 import {
   Link,
@@ -31,26 +32,23 @@ interface ProjectTaskItem extends Task {
   assigneeName: string
 }
 
-const dateFormatter = new Intl.DateTimeFormat(undefined, {
+const dateFormatter = () => new Intl.DateTimeFormat(getLanguage(), {
   dateStyle: 'medium',
 })
 
-const dateTimeFormatter = new Intl.DateTimeFormat(
-  undefined,
-  {
+const dateTimeFormatter = () => new Intl.DateTimeFormat(getLanguage(), {
     dateStyle: 'medium',
     timeStyle: 'short',
-  },
-)
+  })
 
 function formatLabel(value: string): string {
-  return value
+  return translate(value
     .toLowerCase()
     .split('_')
     .map((part) => (
       part.charAt(0).toUpperCase() + part.slice(1)
     ))
-    .join(' ')
+    .join(' '))
 }
 
 function getStatusClassName(status: string): string {
@@ -67,30 +65,30 @@ function getPriorityClassName(priority: string): string {
 
 function formatDate(value: string | null): string {
   if (!value) {
-    return 'Not set'
+    return translate("Not set")
   }
 
   const date = new Date(`${value}T00:00:00`)
 
   if (Number.isNaN(date.getTime())) {
-    return 'Not set'
+    return translate("Not set")
   }
 
-  return dateFormatter.format(date)
+  return dateFormatter().format(date)
 }
 
 function formatDateTime(value: string | null): string {
   if (!value) {
-    return 'Not set'
+    return translate("Not set")
   }
 
   const date = new Date(value)
 
   if (Number.isNaN(date.getTime())) {
-    return 'Not set'
+    return translate("Not set")
   }
 
-  return dateTimeFormatter.format(date)
+  return dateTimeFormatter().format(date)
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -117,6 +115,7 @@ function formatDuration(totalSeconds: number): string {
 }
 
 export function ProjectDetailPage() {
+  useLanguage()
   const { session } = useAuth()
   const navigate = useNavigate()
   const { projectId: projectIdParameter } = useParams()
@@ -266,7 +265,7 @@ export function ProjectDetailPage() {
         setErrorMessage(
           error instanceof Error
             ? error.message
-            : 'The project detail could not be loaded.',
+            : translate("The project detail could not be loaded."),
         )
       } finally {
         if (!controller.signal.aborted) {
@@ -368,7 +367,7 @@ export function ProjectDetailPage() {
       setProjectActionError(
         error instanceof Error
           ? error.message
-          : 'The project could not be deleted.',
+          : translate("The project could not be deleted."),
       )
     } finally {
       setIsDeleting(false)
@@ -420,8 +419,8 @@ export function ProjectDetailPage() {
     <main className="page">
       <section className="card card--wide">
         <AppHeader
-          title={project?.name ?? 'Project detail'}
-          description="Review project information, members and associated tasks."
+          title={project?.name ?? translate("Project detail")}
+          description={translate("Review project information, members and associated tasks.")}
         />
 
         <div
@@ -432,14 +431,14 @@ export function ProjectDetailPage() {
             className="project-back-link"
             to="/projects"
           >
-            Back to projects
+            {translate("Back to projects")}
           </Link>
 
           {hasValidProjectId && isLoading && (
             <section className="dashboard-state">
-              <h2>Loading project</h2>
+              <h2>{translate("Loading project")}</h2>
               <p>
-                Retrieving the project, members, manager and tasks.
+                {translate("Retrieving the project, members, manager and tasks.")}
               </p>
             </section>
           )}
@@ -450,7 +449,7 @@ export function ProjectDetailPage() {
               className="dashboard-state dashboard-state--error"
               role="alert"
             >
-              <h2>Project not found</h2>
+              <h2>{translate("Project not found")}</h2>
               <p>
                 The requested project does not exist or is
                 no longer available.
@@ -466,15 +465,15 @@ export function ProjectDetailPage() {
                 className="dashboard-state dashboard-state--error"
                 role="alert"
               >
-                <h2>Project unavailable</h2>
-                <p>{errorMessage}</p>
+                <h2>{translate("Project unavailable")}</h2>
+                <p>{translate(errorMessage ?? '')}</p>
 
                 <button
                   className="secondary-button"
                   type="button"
                   onClick={handleRetry}
                 >
-                  Try again
+                  {translate("Try again")}
                 </button>
               </section>
             )}
@@ -506,31 +505,31 @@ export function ProjectDetailPage() {
 
                   <p className="project-detail-description">
                     {project.description?.trim() ||
-                      'No description has been added.'}
+                      translate("No description has been added.")}
                   </p>
 
                   <dl className="project-detail-metadata">
                     <div>
-                      <dt>Manager</dt>
+                      <dt>{translate("Manager")}</dt>
                       <dd>{managerName}</dd>
                     </div>
 
                     <div>
-                      <dt>Start date</dt>
+                      <dt>{translate("Start date")}</dt>
                       <dd>
                         {formatDate(project.startDate)}
                       </dd>
                     </div>
 
                     <div>
-                      <dt>End date</dt>
+                      <dt>{translate("End date")}</dt>
                       <dd>
                         {formatDate(project.endDate)}
                       </dd>
                     </div>
 
                     <div>
-                      <dt>Associated tasks</dt>
+                      <dt>{translate("Associated tasks")}</dt>
                       <dd>{projectTasks.length}</dd>
                     </div>
                   </dl>
@@ -540,7 +539,7 @@ export function ProjectDetailPage() {
                   <section className="task-management-toolbar">
                     <div>
                       <p className="eyebrow">
-                        Project management
+                        {translate("Project management")}
                       </p>
                       <p>
                         Update the project information or remove
@@ -561,8 +560,8 @@ export function ProjectDetailPage() {
                           disabled={isDeleting}
                         >
                           {isEditing
-                            ? 'Close edit form'
-                            : 'Edit project'}
+                            ? translate("Close edit form")
+                            : translate("Edit project")}
                         </button>
                       )}
 
@@ -576,8 +575,8 @@ export function ProjectDetailPage() {
                           disabled={isDeleting}
                         >
                           {isDeleting
-                            ? 'Deleting...'
-                            : 'Delete project'}
+                            ? translate("Deleting...")
+                            : translate("Delete project")}
                         </button>
                       )}
                     </div>
@@ -650,9 +649,9 @@ export function ProjectDetailPage() {
                   <div className="project-detail-section-heading">
                     <div>
                       <p className="eyebrow">
-                        Project work
+                        {translate("Project work")}
                       </p>
-                      <h2>Associated tasks</h2>
+                      <h2>{translate("Associated tasks")}</h2>
                     </div>
 
                     <span className="project-task-count">
@@ -665,7 +664,7 @@ export function ProjectDetailPage() {
 
                   {projectTasks.length === 0 && (
                     <section className="dashboard-state">
-                      <h3>No associated tasks</h3>
+                      <h3>{translate("No associated tasks")}</h3>
                       <p>
                         Tasks assigned to this project will
                         appear here.
@@ -710,7 +709,7 @@ export function ProjectDetailPage() {
 
                           <p className="project-task-description">
                             {task.description?.trim() ||
-                              'No description has been added.'}
+                              translate("No description has been added.")}
                           </p>
 
                           {task.timerActive && (
@@ -719,18 +718,18 @@ export function ProjectDetailPage() {
                                 className="timer-indicator-dot"
                                 aria-hidden="true"
                               />
-                              Timer currently running
+                              {translate("Timer currently running")}
                             </div>
                           )}
 
                           <dl className="project-task-metadata">
                             <div>
-                              <dt>Assignee</dt>
+                              <dt>{translate("Assignee")}</dt>
                               <dd>{task.assigneeName}</dd>
                             </div>
 
                             <div>
-                              <dt>Tracked time</dt>
+                              <dt>{translate("Tracked time")}</dt>
                               <dd>
                                 {formatDuration(
                                   task.totalTimeSeconds,
@@ -739,7 +738,7 @@ export function ProjectDetailPage() {
                             </div>
 
                             <div>
-                              <dt>Last updated</dt>
+                              <dt>{translate("Last updated")}</dt>
                               <dd>
                                 {formatDateTime(
                                   task.updatedAt,
@@ -753,7 +752,7 @@ export function ProjectDetailPage() {
                               className="task-detail-link"
                               to={`/tasks/${task.id}`}
                             >
-                              View task
+                              {translate("View task")}
                             </Link>
                           </footer>
                         </article>
