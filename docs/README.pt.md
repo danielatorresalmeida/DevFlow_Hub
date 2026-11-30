@@ -38,7 +38,7 @@ Seleção de português de Portugal ou inglês britânico, guardada no navegador
 
 ## Estado
 
-Validação local de 30/11/2026: 292 testes backend (H2), 53 testes frontend, lint e build aprovados. A auditoria npm após a atualização do lockfile não reportou vulnerabilidades conhecidas. A execução 112 do GitHub Actions aprovou backend, frontend e PostgreSQL, incluindo gestão de anexos e respostas simuladas do antivírus. A execução 124 aprovou também o calendário nos três ambientes. A execução 130 aprovou a aparência nos três ambientes. A validação da internacionalização e a integração dos PRs permanecem pendentes.
+Validação confirmada de 30/11/2026: a [execução 191](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46490028564), no commit `c004318`, aprovou 297 testes de backend, 86 testes de frontend (21 ficheiros), lint, build, integração PostgreSQL e Browser QA. Foram captados 22 ecrãs, sem problemas automatizados registados nem erros JavaScript. A auditoria npm não reportou vulnerabilidades conhecidas nessa execução. Estes resultados não certificam conformidade WCAG nem substituem uma auditoria de segurança. Alterações posteriores, revisão manual e integração dos PRs exigem validação própria.
 
 A entrega académica está preservada na tag `submission-2026-07-30`. A versão em desenvolvimento não corresponde ainda a uma instalação pública.
 
