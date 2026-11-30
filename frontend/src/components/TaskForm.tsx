@@ -37,6 +37,8 @@ interface TaskFormValues {
   priority: TaskPriority
   projectId: string
   assigneeId: string
+  plannedStartDate: string
+  dueDate: string
 }
 
 const taskStatuses: TaskStatus[] = [
@@ -68,6 +70,8 @@ function createInitialValues(
 ): TaskFormValues {
   if (initialTask) {
     return {
+      plannedStartDate: initialTask.plannedStartDate ?? '',
+      dueDate: initialTask.dueDate ?? '',
       title: initialTask.title,
       description: initialTask.description ?? '',
       status: initialTask.status,
@@ -80,6 +84,8 @@ function createInitialValues(
   }
 
   return {
+    plannedStartDate: '',
+    dueDate: '',
     title: '',
     description: '',
     status: 'PENDING',
@@ -285,6 +291,8 @@ export function TaskForm({
 
   function buildInput(): TaskInput {
     return {
+      plannedStartDate: values.plannedStartDate || null,
+      dueDate: values.dueDate || null,
       title: values.title.trim(),
       description:
         values.description.trim().length > 0
@@ -305,6 +313,11 @@ export function TaskForm({
     event.preventDefault()
 
     if (submitDisabled) {
+      return
+    }
+
+    if (values.plannedStartDate && values.dueDate && values.dueDate < values.plannedStartDate) {
+      setFormError('Task due date cannot be before its planned start date.')
       return
     }
 
@@ -502,6 +515,15 @@ export function TaskForm({
                 </option>
               ))}
             </select>
+          </label>
+
+          <label className="task-form-field">
+            <span>Planned start date</span>
+            <input type="date" value={values.plannedStartDate} onChange={(event) => updateValue('plannedStartDate', event.target.value)} />
+          </label>
+          <label className="task-form-field">
+            <span>Due date</span>
+            <input type="date" value={values.dueDate} onChange={(event) => updateValue('dueDate', event.target.value)} />
           </label>
 
           <label className="task-form-field task-form-field--wide">
