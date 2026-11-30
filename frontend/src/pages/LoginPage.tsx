@@ -8,6 +8,7 @@ import {
   useNavigate,
 } from 'react-router'
 import { authenticate } from '../api/authApi'
+import { isDemoMode, startDemoSession } from '../api/demoApi'
 import { ApiClientError } from '../api/apiClient'
 import { useAuth } from '../auth/useAuth'
 
@@ -26,6 +27,7 @@ export function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const { isAuthenticated, signIn } = useAuth()
+  const demo = isDemoMode()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -74,15 +76,31 @@ export function LoginPage() {
     }
   }
 
+  async function handleDemo() {
+    setFormError('')
+    setIsSubmitting(true)
+    try {
+      const response = await startDemoSession()
+      signIn(response)
+      navigate('/dashboard', { replace: true })
+    } catch (error) {
+      setFormError(error instanceof ApiClientError && error.status === 429
+        ? 'All demo sessions are currently occupied. Please try again shortly.'
+        : 'The demo is currently unavailable. Please try again later.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   return (
     <main className="page">
       <section className="card">
         <div className="public-appearance"><LanguageSelector /><ThemeSelector /></div>
         <p className="eyebrow">DevFlow Hub</p>
-        <h1>{translate("Sign in")}</h1>
+        <h1>{translate(demo ? "Explore the live demo" : "Sign in")}</h1>
 
         <p className="description">
-          {translate("Access the DevFlow Hub workspace using your account.")}
+          {translate(demo ? "Explore a fictional workspace for 15 minutes. No account is required." : "Access the DevFlow Hub workspace using your account.")}
         </p>
 
         {formError && (
@@ -91,6 +109,15 @@ export function LoginPage() {
           </p>
         )}
 
+        {demo ? (
+          <div className="form">
+            <p className="description">{translate("Changes are private to your session and will be reset when it ends. Please do not enter personal information.")}</p>
+            <p className="description">{translate("File transfers and system administration are unavailable in the demo.")}</p>
+            <button type="button" disabled={isSubmitting} onClick={handleDemo}>
+              {translate(isSubmitting ? "Preparing your workspace..." : "Start demo")}
+            </button>
+          </div>
+        ) : (
         <form className="form" onSubmit={handleSubmit}>
           <label htmlFor="email">{translate("Email")}</label>
 
@@ -156,6 +183,7 @@ export function LoginPage() {
             {isSubmitting ? translate("Signing in...") : translate("Sign in")}
           </button>
         </form>
+        )}
       </section>
     </main>
   )
