@@ -223,9 +223,9 @@ jobs:
           contributor_token = request('/api/auth/login', payload={'email': 'contributor@demo.example', 'password': 'DevFlowDemo-2026!'})['accessToken']
           boundary = 'devflow-ci-file-boundary'
           file_bytes = b'DevFlow attachment round trip'
-          def upload(token, filename, content, expected):
+          def upload(token, filename, content, expected, document_id=did):
               payload = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode() + content + f'\r\n--{boundary}--\r\n'.encode())
-              req = urllib.request.Request(base + f'/api/documents/{did}/attachments', data=payload, headers={
+              req = urllib.request.Request(base + f'/api/documents/{document_id}/attachments', data=payload, headers={
                   'Authorization': 'Bearer ' + token, 'Content-Type': 'multipart/form-data; boundary=' + boundary
               })
               try:
@@ -255,6 +255,41 @@ jobs:
           request(content_path, expected=401)
           request(f'/api/attachments/{aid}/content', owner_token, expected=404)
           print('All PostgreSQL attachment upload/download checks passed.')
+
+          import subprocess, time, pathlib
+          def storage_path(attachment_id):
+              key = subprocess.check_output(['psql', '-At', '-v', 'ON_ERROR_STOP=1', '-c',
+                  f'SELECT storage_key FROM attachments WHERE id={int(attachment_id)}'], text=True).strip()
+              assert key.startswith('upload-')
+              return pathlib.Path(os.environ['OBJECT_STORAGE_LOCAL_ROOT_DIRECTORY']) / key
+
+          def await_cleanup(file_path):
+              for _ in range(40):
+                  if not file_path.exists():
+                      return
+                  time.sleep(0.5)
+              raise AssertionError('Physical attachment was not cleaned up')
+
+          original_path = storage_path(saved['id'])
+          assert original_path.is_file()
+          delete_path = f"/api/attachments/{saved['id']}"
+          request(delete_path, viewer_token, expected=403, method='DELETE')
+          request(delete_path, outsider_token, expected=404, method='DELETE')
+          assert original_path.is_file()
+          request(delete_path, owner_token, expected=204, method='DELETE')
+          request(content_path, owner_token, expected=404)
+          await_cleanup(original_path)
+
+          # A document cascade must queue physical cleanup as well.
+          project = next(p for p in request('/api/projects', owner_token) if p['name'] == 'Interview Workspace')
+          temporary = request('/api/documents', owner_token, {'title': 'CI cleanup fixture',
+              'content': None, 'projectId': project['id'], 'taskId': None}, expected=201)
+          cascade_attachment = upload(owner_token, 'cascade.txt', file_bytes, 201, temporary['id'])
+          cascade_path = storage_path(cascade_attachment['id'])
+          assert cascade_path.is_file()
+          request(f"/api/documents/{temporary['id']}", owner_token, expected=204, method='DELETE')
+          await_cleanup(cascade_path)
+          print('All PostgreSQL attachment deletion and cleanup checks passed.')
 
           tokens = {}
           for role in ('owner', 'manager', 'viewer', 'contributor', 'outsider'):
