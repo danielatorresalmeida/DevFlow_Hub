@@ -104,6 +104,18 @@ final class DemoLeaseRegistry {
         return Charge.ACCEPTED;
     }
 
+    synchronized Permit acquireForScope(Lease lease) {
+        if (lease != null && lease.slot() != null) {
+            Entry entry = entries.get(lease.slot());
+            expire(entry, clock.instant());
+            if (entry.state == State.LEASED && lease.equals(entry.lease)
+                    && entry.inFlight >= maxInFlightPerSlot) {
+                throw new DemoRoutingDataSource.LeaseBusy();
+            }
+        }
+        return acquire(lease).orElseThrow(DemoRoutingDataSource.LeaseUnavailable::new);
+    }
+
     synchronized boolean revoke(Lease lease) {
         if (lease == null || lease.slot() == null) return false;
         Entry entry = entries.get(lease.slot());
