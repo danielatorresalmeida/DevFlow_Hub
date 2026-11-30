@@ -75,6 +75,8 @@ final class DemoLocalHttpFilter extends OncePerRequestFilter {
                     SecurityContextHolder.clearContext();
                 }
             });
+        } catch (DemoExclusiveOwnership.OwnershipUnavailable | DemoRoutingDataSource.ResourceFailure failure) {
+            if (!response.isCommitted()) reject(response, 503, "Demo database is temporarily unavailable.");
         } catch (DemoRoutingDataSource.LeaseBusy failure) {
             response.setHeader("Retry-After", "1");
             if (!response.isCommitted()) reject(response, 429, "Demo session is busy. Please try again.");
