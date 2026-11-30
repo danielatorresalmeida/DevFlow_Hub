@@ -491,7 +491,7 @@ export function ProjectDetailPage() {
                         {translate("Project #")}{project.id}
                       </span>
 
-                      <h2>{project.name}</h2>
+                      <h2>{translate("Project information")}</h2>
                     </div>
 
                     <span
@@ -541,9 +541,7 @@ export function ProjectDetailPage() {
                       <p className="eyebrow">
                         {translate("Project management")}
                       </p>
-                      <p>
-                        {translate("Update the project information or remove it when it is no longer required.")}
-                      </p>
+                      
                     </div>
 
                     <div className="task-detail-actions">
@@ -623,28 +621,6 @@ export function ProjectDetailPage() {
                     {ownershipTransferNotice}
                   </p>
                 )}
-
-                <ProjectOwnershipTransferPanel
-                  projectId={project.id}
-                  session={session}
-                  members={projectMembers}
-                  onTransferComplete={
-                    handleOwnershipTransferred
-                  }
-                  onRefresh={handleRetry}
-                />
-
-                <ProjectMembersPanel
-                  projectId={project.id}
-                  projectManagerId={project.managerId}
-                  session={session}
-                  collaborators={collaborators}
-                  members={projectMembers}
-                  onMembersChange={setProjectMembers}
-                />
-
-                <DocumentsPanel kind="projects" parentId={project.id} projectId={project.id}
-                  projectRole={currentMembership?.role ?? null} session={session} />
 
                 <section className="project-detail-tasks">
                   <div className="project-detail-section-heading">
@@ -758,6 +734,29 @@ export function ProjectDetailPage() {
                     </div>
                   )}
                 </section>
+
+                <DocumentsPanel kind="projects" parentId={project.id} projectId={project.id}
+                  projectRole={currentMembership?.role ?? null} session={session} />
+
+                <ProjectMembersPanel
+                  projectId={project.id}
+                  projectManagerId={project.managerId}
+                  session={session}
+                  collaborators={collaborators}
+                  members={projectMembers}
+                  onMembersChange={setProjectMembers}
+                />
+
+                <ProjectOwnershipTransferPanel
+                  projectId={project.id}
+                  session={session}
+                  members={projectMembers}
+                  onTransferComplete={
+                    handleOwnershipTransferred
+                  }
+                  onRefresh={handleRetry}
+                />
+
               </>
             )}
         </div>
