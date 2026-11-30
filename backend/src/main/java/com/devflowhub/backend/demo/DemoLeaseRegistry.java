@@ -35,7 +35,8 @@ final class DemoLeaseRegistry {
     DemoLeaseRegistry(Clock clock, Duration ttl, int maxInFlightPerSlot) {
         this.clock = Objects.requireNonNull(clock);
         this.ttl = Objects.requireNonNull(ttl);
-        if (ttl.isZero() || ttl.isNegative() || ttl.compareTo(Duration.ofHours(1)) > 0) {
+        if (ttl.compareTo(Duration.ofSeconds(1)) < 0 || ttl.getNano() != 0
+                || ttl.compareTo(Duration.ofHours(1)) > 0) {
             throw new IllegalArgumentException("Invalid demo lease duration");
         }
         if (maxInFlightPerSlot < 1 || maxInFlightPerSlot > 64) {
@@ -51,7 +52,7 @@ final class DemoLeaseRegistry {
             Entry entry = entries.get(slot);
             expire(entry, now);
             if (entry.state == State.READY) {
-                entry.lease = new Lease(slot, UUID.randomUUID(), entry.generation, now.plus(ttl));
+                entry.lease = new Lease(slot, UUID.randomUUID(), entry.generation, now.plus(ttl).truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
                 entry.state = State.LEASED;
                 return Optional.of(entry.lease);
             }
