@@ -7,6 +7,7 @@ import { changeTaskStatus, getTasks } from '../api/tasksApi'
 import { getProjectMembers } from '../api/projectMembershipsApi'
 import type { ProjectMembershipRole } from '../types/projectMembership'
 import { useAuth } from '../auth/useAuth'
+import { dateKey, isOverdue } from '../utils/calendar'
 import { AppHeader } from '../components/AppHeader'
 import { TaskForm } from '../components/TaskForm'
 import type { Collaborator } from '../types/collaborator'
@@ -543,6 +544,7 @@ export function TasksPage() {
                               <span className={getPriorityClassName(task.priority)}>{formatLabel(task.priority)}</span>
                               <p>{task.projectName} · {task.assigneeName}</p>
                               <p>{task.timerActive ? 'Timer running · ' : ''}{formatDuration(getDisplayedTime(task, currentTime))}</p>
+                              {task.dueDate && <p>Due {task.dueDate}{isOverdue(task, dateKey(new Date())) ? ' · Overdue' : ''}</p>}
                               {canMove(task) ? (
                                 <label className="kanban-move">Move to
                                   <select aria-label={`Move ${task.title}`} value={task.status} disabled={movingId !== null}
