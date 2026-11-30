@@ -1,6 +1,7 @@
 package com.devflowhub.backend.service;
 
 import com.devflowhub.backend.entity.Attachment;
+import com.devflowhub.backend.security.CurrentCollaboratorResolver;
 import com.devflowhub.backend.exception.InvalidOperationException;
 import com.devflowhub.backend.exception.ResourceNotFoundException;
 import com.devflowhub.backend.repository.AttachmentRepository;
@@ -13,11 +14,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,13 +32,21 @@ class AttachmentServiceTest {
     @Mock
     private DocumentRepository documentRepository;
 
+    @Mock
+    private DocumentService documentService;
+
+    @Mock
+    private CurrentCollaboratorResolver currentCollaboratorResolver;
+
     private AttachmentService attachmentService;
 
     @BeforeEach
     void setUp() {
         attachmentService = new AttachmentService(
                 attachmentRepository,
-                documentRepository
+                documentRepository,
+                documentService,
+                currentCollaboratorResolver
         );
     }
 
@@ -189,9 +200,6 @@ class AttachmentServiceTest {
         );
         attachment.setSizeBytes(1024L);
 
-        when(documentRepository.existsById(7L))
-                .thenReturn(true);
-
         when(attachmentRepository
                 .findByDocumentIdOrderByCreatedAtAsc(7L))
                 .thenReturn(List.of(attachment));
@@ -203,19 +211,55 @@ class AttachmentServiceTest {
                 .extracting(Attachment::getId)
                 .containsExactly(2L);
 
+        verify(documentService).getRequired(7L);
         verify(attachmentRepository)
                 .findByDocumentIdOrderByCreatedAtAsc(7L);
     }
 
     @Test
     void findByDocumentIdRejectsUnknownDocument() {
-        when(documentRepository.existsById(99L))
-                .thenReturn(false);
+        when(documentService.getRequired(99L))
+                .thenThrow(new ResourceNotFoundException("Document not found."));
 
         assertThatThrownBy(() ->
                 attachmentService.findByDocumentId(99L)
         )
                 .isInstanceOf(ResourceNotFoundException.class)
                 .hasMessage("Document not found.");
+        verifyNoInteractions(attachmentRepository);
+    }
+
+    @Test
+    void getRequiredChecksParentVisibility() {
+        Attachment attachment = new Attachment();
+        attachment.setId(2L);
+        attachment.setDocumentId(7L);
+        when(attachmentRepository.findById(2L)).thenReturn(Optional.of(attachment));
+
+        assertThat(attachmentService.getRequired(2L)).isSameAs(attachment);
+        verify(currentCollaboratorResolver).getRequired();
+        verify(documentService).getRequired(7L);
+    }
+
+    @Test
+    void getRequiredMasksHiddenParentAsMissingAttachment() {
+        Attachment attachment = new Attachment();
+        attachment.setDocumentId(7L);
+        when(attachmentRepository.findById(2L)).thenReturn(Optional.of(attachment));
+        when(documentService.getRequired(7L))
+                .thenThrow(new ResourceNotFoundException("Document not found."));
+
+        assertThatThrownBy(() -> attachmentService.getRequired(2L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Attachment not found.");
+    }
+
+    @Test
+    void getRequiredReturnsSameErrorForMissingAttachment() {
+        when(attachmentRepository.findById(2L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> attachmentService.getRequired(2L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessage("Attachment not found.");
+        verifyNoInteractions(documentService);
     }
 }

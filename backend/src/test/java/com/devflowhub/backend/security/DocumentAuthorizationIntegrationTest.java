@@ -46,6 +46,7 @@ class DocumentAuthorizationIntegrationTest {
     @Autowired ProjectMembershipRepository memberships;
     @Autowired TaskRepository tasks;
     @Autowired DocumentRepository documents;
+    @Autowired AttachmentRepository attachments;
     @Autowired JwtTokenService tokens;
 
     @ParameterizedTest
@@ -177,6 +178,83 @@ class DocumentAuthorizationIntegrationTest {
         collaborators.saveAndFlush(caller);
         mvc.perform(get("/api/documents/{id}", doc.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Parent.class)
+    void attachmentMetadataUsesParentDocumentVisibility(Parent kind) throws Exception {
+        Collaborator owner = user();
+        Collaborator outsider = user();
+        Scope scope = scope(kind, owner, ProjectMembershipRole.OWNER);
+        Document doc = document(scope);
+        Attachment attachment = attachment(doc);
+
+        mvc.perform(as(owner, get("/api/attachments/{id}", attachment.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.originalFilename").value("sample.pdf"))
+                .andExpect(jsonPath("$.storageKey").doesNotExist());
+        mvc.perform(as(owner, get("/api/documents/{id}/attachments", doc.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(attachment.getId()))
+                .andExpect(jsonPath("$[0].storageKey").doesNotExist());
+        mvc.perform(as(outsider, get("/api/attachments/{id}", attachment.getId())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Attachment not found."));
+        mvc.perform(as(outsider, get("/api/documents/{id}/attachments", doc.getId())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Document not found."));
+        mvc.perform(as(outsider, get("/api/attachments/999999")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Attachment not found."));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Parent.class, names = {"PROJECT", "PROJECT_TASK"})
+    void activeViewerCanReadAttachmentsButInactiveMemberCannot(Parent kind) throws Exception {
+        Collaborator viewer = user();
+        Scope scope = scope(kind, user(), ProjectMembershipRole.OWNER);
+        Document doc = document(scope);
+        Attachment attachment = attachment(doc);
+        membership(scope.project(), viewer, ProjectMembershipRole.VIEWER, ProjectMembershipStatus.ACTIVE);
+        mvc.perform(as(viewer, get("/api/attachments/{id}", attachment.getId())))
+                .andExpect(status().isOk());
+        mvc.perform(as(viewer, get("/api/documents/{id}/attachments", doc.getId())))
+                .andExpect(status().isOk());
+        membership(scope.project(), viewer, ProjectMembershipRole.VIEWER, ProjectMembershipStatus.INACTIVE);
+        mvc.perform(as(viewer, get("/api/attachments/{id}", attachment.getId())))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(viewer, get("/api/documents/{id}/attachments", doc.getId())))
+                .andExpect(status().isNotFound());
+        viewer.setSystemRole(SystemRole.ADMIN);
+        collaborators.saveAndFlush(viewer);
+        mvc.perform(as(viewer, get("/api/attachments/{id}", attachment.getId())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unauthenticatedAndDeactivatedIdentitiesCannotReadAttachmentMetadata() throws Exception {
+        Collaborator owner = user();
+        Document doc = document(scope(Parent.PROJECT, owner, ProjectMembershipRole.OWNER));
+        Attachment attachment = attachment(doc);
+        mvc.perform(get("/api/attachments/{id}", attachment.getId())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/documents/{id}/attachments", doc.getId())).andExpect(status().isUnauthorized());
+        String token = tokens.issue(owner).accessToken();
+        owner.setActive(false);
+        collaborators.saveAndFlush(owner);
+        mvc.perform(get("/api/attachments/{id}", attachment.getId())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/documents/{id}/attachments", doc.getId())
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)).andExpect(status().isUnauthorized());
+    }
+
+    private Attachment attachment(Document doc) {
+        Attachment attachment = new Attachment();
+        attachment.setDocumentId(doc.getId());
+        attachment.setOriginalFilename("sample.pdf");
+        attachment.setStorageKey("test/" + UUID.randomUUID());
+        attachment.setContentType("application/pdf");
+        attachment.setSizeBytes(1024L);
+        return attachments.saveAndFlush(attachment);
     }
 
     private MockHttpServletRequestBuilder as(Collaborator caller, MockHttpServletRequestBuilder request) {
