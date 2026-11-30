@@ -72,6 +72,18 @@ class DemoLocalHttpFilterTest {
         verifyNoInteractions(chain);
     }
 
+    @Test
+    void lostOwnershipReturns503InsteadOfAuthenticationFailure() throws Exception {
+        doThrow(new DemoExclusiveOwnership.OwnershipUnavailable()).when(sessions)
+                .inHttpSession(eq("demo-token"), eq(false), any());
+        var request = request("GET", "/api/tasks");
+        request.addHeader("Authorization", "Bearer demo-token");
+        var response = new MockHttpServletResponse();
+        filter.doFilter(request, response, chain);
+        assertThat(response.getStatus()).isEqualTo(503);
+        verifyNoInteractions(chain);
+    }
+
     private static MockHttpServletRequest request(String method, String path) {
         var request = new MockHttpServletRequest(method, path);
         request.setServletPath(path);
