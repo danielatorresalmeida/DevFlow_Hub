@@ -10,6 +10,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import jakarta.annotation.PostConstruct;
+import com.devflowhub.backend.config.ObjectStorageProperties;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.Duration;
+import java.io.IOException;
 
 @Component
 @EnableScheduling
@@ -19,11 +26,13 @@ public class AttachmentCleanupWorker {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectStorage storage;
+    private final Path root;
 
-    public AttachmentCleanupWorker(JdbcTemplate jdbc, PlatformTransactionManager manager, ObjectStorage storage) {
+    public AttachmentCleanupWorker(JdbcTemplate jdbc, PlatformTransactionManager manager, ObjectStorage storage, ObjectStorageProperties properties) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(manager);
         this.storage = storage;
+        this.root = properties.local().rootDirectory().toAbsolutePath().normalize();
     }
 
     @PostConstruct
@@ -47,6 +56,49 @@ public class AttachmentCleanupWorker {
             }
         } catch (RuntimeException failure) {
             LOG.warn("Attachment cleanup queue processing failed", failure);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${storage.object.reconcile.interval-ms:3600000}", initialDelayString = "${storage.object.reconcile.initial-delay-ms:60000}")
+    public void reconcileOrphans() {
+        // Only generated keys in the dedicated local root, never legacy files or symlinks.
+        if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(root)) return;
+        Instant cutoff = Instant.now().minus(Duration.ofHours(24));
+        try (var files = Files.list(root)) {
+            var candidates = files.filter(path -> path.getFileName().toString().matches(
+                            "upload-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
+                    .filter(path -> oldRegularFile(path, cutoff)).toList();
+            for (Path path : candidates) {
+                if (transactions.execute(status -> {
+                    // Same lock as quota reservation; a live upload cannot be mistaken for an orphan.
+                    jdbc.query("SELECT pg_advisory_xact_lock(483917602)", rs -> {});
+                    if (!oldRegularFile(path, cutoff)) return false;
+                    String key = path.getFileName().toString();
+                    try {
+                        return jdbc.update("""
+                            INSERT INTO attachment_cleanup_queue (storage_key, size_bytes)
+                            SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM attachments WHERE storage_key = ?)
+                            ON CONFLICT (storage_key) DO NOTHING
+                            """, key, Files.size(path), key) > 0;
+                    } catch (IOException failure) {
+                        LOG.warn("Could not inspect orphan candidate", failure);
+                        return false;
+                    }
+                }) == Boolean.TRUE) {
+                    LOG.info("Queued unreferenced managed attachment for cleanup");
+                }
+            }
+        } catch (IOException | RuntimeException failure) {
+            LOG.warn("Attachment orphan reconciliation failed", failure);
+        }
+    }
+
+    private boolean oldRegularFile(Path path, Instant cutoff) {
+        try {
+            return Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) &&
+                    Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(cutoff);
+        } catch (IOException failure) {
+            return false;
         }
     }
 
