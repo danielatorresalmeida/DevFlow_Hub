@@ -182,12 +182,12 @@ jobs:
           import json, os, urllib.request, urllib.error
 
           base = 'http://127.0.0.1:8080'
-          def request(path, token=None, payload=None, expected=200):
+          def request(path, token=None, payload=None, expected=200, method=None):
               headers = {'Content-Type': 'application/json'}
               if token:
                   headers['Authorization'] = 'Bearer ' + token
               data = json.dumps(payload).encode() if payload is not None else None
-              req = urllib.request.Request(base + path, data=data, headers=headers)
+              req = urllib.request.Request(base + path, data=data, headers=headers, method=method)
               try:
                   with urllib.request.urlopen(req, timeout=15) as response:
                       status, body = response.status, response.read()
@@ -215,4 +215,30 @@ jobs:
           for path in paths:
               request(path, expected=401)
           print('All PostgreSQL attachment metadata authorization checks passed.')
+
+          tokens = {}
+          for role in ('owner', 'manager', 'viewer', 'contributor', 'outsider'):
+              tokens[role] = request('/api/auth/login', payload={
+                  'email': f'{role}@demo.example', 'password': 'DevFlowDemo-2026!'
+              })['accessToken']
+          owner = tokens['owner']
+          task = next(t for t in request('/api/tasks', owner) if t['title'] == 'Review resource permissions')
+          tid = task['id']
+          path = f'/api/tasks/{tid}/status'
+          for role, expected in [('viewer', 403), ('contributor', 403), ('outsider', 404)]:
+              request(path, tokens[role], {'status': 'REVIEW'}, expected=expected, method='PATCH')
+          request(path, payload={'status': 'REVIEW'}, expected=401, method='PATCH')
+          changed = request(path, owner, {'status': 'REVIEW'}, method='PATCH')
+          assert changed['status'] == 'REVIEW'
+          assert all(changed[key] == task[key] for key in ('title', 'description', 'priority', 'projectId', 'assigneeId', 'totalTimeSeconds'))
+          assert request(f'/api/tasks/{tid}', owner)['status'] == 'REVIEW'
+          request(path, owner, {'status': 'INVALID'}, expected=400, method='PATCH')
+          request(f'/api/tasks/{tid}/start-timer', owner, method='POST')
+          request(path, owner, {'status': 'COMPLETED'}, expected=400, method='PATCH')
+          active = request(f'/api/tasks/{tid}', owner)
+          assert active['timerActive'] and active['status'] == 'IN_PROGRESS'
+          request(f'/api/tasks/{tid}/pause-timer', owner, method='POST')
+          assert request(path, tokens['manager'], {'status': 'COMPLETED'}, method='PATCH')['status'] == 'COMPLETED'
+          assert request(f'/api/tasks/{tid}', owner)['status'] == 'COMPLETED'
+          print('All PostgreSQL task board status checks passed.')
           PY
