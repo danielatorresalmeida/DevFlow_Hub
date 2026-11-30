@@ -15,7 +15,7 @@ function initial(): Language {
 let language = initial()
 
 export function translate(message: string, values: Record<string, string | number> = {}, locale: Language = language): string {
-  const pattern = locale === 'pt-PT' ? (portuguese[message] ?? message) : message
+  const pattern = locale === 'pt-PT' && Object.prototype.hasOwnProperty.call(portuguese, message) ? portuguese[message] : message
   return pattern.replace(/\{(\w+)\}/g, (match, key: string) => Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match)
 }
 export function domainLabel(value: string, locale: Language = language): string {
@@ -24,7 +24,7 @@ export function domainLabel(value: string, locale: Language = language): string 
     PLANNED: 'Planned', ACTIVE: 'Active', INACTIVE: 'Inactive', LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High',
     OWNER: 'Owner', MANAGER: 'Manager', CONTRIBUTOR: 'Contributor', VIEWER: 'Viewer',
   }
-  return translate(known[value] ?? value, {}, locale)
+  return translate(Object.prototype.hasOwnProperty.call(known, value) ? known[value] : value, {}, locale)
 }
 function notify() {
   document.documentElement.lang = language
