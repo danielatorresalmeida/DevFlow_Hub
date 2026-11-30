@@ -1,0 +1,194 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { createDocument, deleteDocument, getAttachments, getDocuments, updateDocument } from '../api/documentsApi'
+import type { AttachmentMetadata, WorkspaceDocument } from '../api/documentsApi'
+import { getProjectMembers } from '../api/projectMembershipsApi'
+import type { AuthSession } from '../types/auth'
+import type { ProjectMembershipRole } from '../types/projectMembership'
+
+interface Props {
+  kind: 'projects' | 'tasks'
+  parentId: number
+  projectId: number | null
+  standaloneAssigneeId?: number | null
+  projectRole?: ProjectMembershipRole | null
+  session: AuthSession
+}
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : 'The request could not be completed.'
+}
+
+function AttachmentList({ documentId, session }: { documentId: number; session: AuthSession }) {
+  const [attachments, setAttachments] = useState<AttachmentMetadata[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    void getAttachments(documentId, session, controller.signal).then((items) => {
+      if (!controller.signal.aborted) setAttachments(items)
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setError(errorText(failure))
+    })
+    return () => controller.abort()
+  }, [documentId, session])
+  return (
+    <div className="document-attachments">
+      <h4>Attachments</h4>
+      {error ? <p role="alert">{error}</p> : attachments === null ? <p>Loading attachments…</p> :
+        attachments.length === 0 ? <p>No attachments.</p> :
+          <ul>{attachments.map((item) => <li key={item.id}>
+            <strong>{item.originalFilename}</strong>
+            <span>{item.contentType ?? 'Unknown type'} · {item.sizeBytes.toLocaleString()} bytes</span>
+          </li>)}</ul>}
+      <p className="document-hint">Attachment metadata only. File upload and download are not yet available.</p>
+    </div>
+  )
+}
+
+export function DocumentsPanel(props: Props) {
+  // Remount the workspace on resource or authenticated session changes.
+  return <DocumentWorkspace key={`${props.kind}:${props.parentId}:${props.projectId}:${props.session.collaborator.id}:${props.session.expiresAt}`} {...props} />
+}
+
+function DocumentWorkspace({ kind, parentId, projectId, standaloneAssigneeId, projectRole, session }: Props) {
+  const headingId = useId()
+  const [documents, setDocuments] = useState<WorkspaceDocument[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
+  const [resolvedRole, setResolvedRole] = useState<ProjectMembershipRole | null>(null)
+  const [query, setQuery] = useState('')
+  const [openedId, setOpenedId] = useState<number | null>(null)
+  const [editor, setEditor] = useState<'new' | number | null>(null)
+  const [title, setTitle] = useState('')
+  const [content, setContent] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const inFlight = useRef(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void getDocuments(kind, parentId, session, controller.signal).then((items) => {
+      if (!controller.signal.aborted) { setDocuments(items); setLoadError(null) }
+    }).catch((failure) => {
+      if (!controller.signal.aborted) setLoadError(errorText(failure))
+    })
+    return () => controller.abort()
+  }, [kind, parentId, session, reload])
+
+  useEffect(() => {
+    if (projectId === null || projectRole !== undefined) return
+    const controller = new AbortController()
+    void getProjectMembers(projectId, session, controller.signal).then((members) => {
+      if (!controller.signal.aborted) setResolvedRole(members.find((member) =>
+        member.collaboratorId === session.collaborator.id && member.status === 'ACTIVE')?.role ?? null)
+    }).catch(() => {
+      if (!controller.signal.aborted) setResolvedRole(null)
+    })
+    return () => controller.abort()
+  }, [projectId, projectRole, session, reload])
+
+  const role = projectRole === undefined ? resolvedRole : projectRole
+  const ownsStandalone = kind === 'tasks' && projectId === null && standaloneAssigneeId === session.collaborator.id
+  const canManage = ownsStandalone || (projectId !== null && (role === 'OWNER' || role === 'MANAGER'))
+  const canCreate = canManage || (projectId !== null && role === 'CONTRIBUTOR')
+  const visible = (documents ?? []).filter((doc) =>
+    [doc.title, doc.content ?? ''].some((value) => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())))
+  const maySave = editor === 'new' ? canCreate : canManage
+
+  function startEditor(doc?: WorkspaceDocument) {
+    setEditor(doc?.id ?? 'new')
+    setTitle(doc?.title ?? '')
+    setContent(doc?.content ?? '')
+    setActionError(null)
+    setNotice(null)
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (inFlight.current || editor === null || !maySave) return
+    if (!title.trim() || title.trim().length > 150) {
+      setActionError('Enter a title of 1–150 characters.')
+      return
+    }
+    inFlight.current = true
+    setBusy(true)
+    setActionError(null)
+    setNotice(null)
+    const input = {
+      title: title.trim(), content: content.trim() || null,
+      projectId: kind === 'projects' ? parentId : null,
+      taskId: kind === 'tasks' ? parentId : null,
+    }
+    try {
+      const saved = editor === 'new' ? await createDocument(input, session) : await updateDocument(editor, input, session)
+      setDocuments((current) => [saved, ...(current ?? []).filter((doc) => doc.id !== saved.id)])
+      setOpenedId(saved.id)
+      setEditor(null)
+      setQuery('')
+      setNotice('Document saved.')
+    } catch (failure) {
+      setActionError(errorText(failure))
+    } finally { inFlight.current = false; setBusy(false) }
+  }
+
+  async function remove(doc: WorkspaceDocument) {
+    if (inFlight.current || !canManage || !window.confirm(`Delete "${doc.title}" and its attachment metadata? This cannot be undone.`)) return
+    inFlight.current = true
+    setBusy(true)
+    setActionError(null)
+    setNotice(null)
+    try {
+      await deleteDocument(doc.id, session)
+      setDocuments((current) => (current ?? []).filter((item) => item.id !== doc.id))
+      if (openedId === doc.id) setOpenedId(null)
+      if (editor === doc.id) setEditor(null)
+      setNotice('Document deleted.')
+    } catch (failure) {
+      setActionError(errorText(failure))
+    } finally { inFlight.current = false; setBusy(false) }
+  }
+
+  return (
+    <section className="workspace-documents" aria-labelledby={headingId} aria-busy={busy}>
+      <div className="document-heading">
+        <div><p className="eyebrow">Knowledge workspace</p><h2 id={headingId}>Documents</h2>
+          <p>Keep notes, decisions and reference material with this {kind === 'projects' ? 'project' : 'task'}.</p></div>
+        {canCreate && documents !== null && !loadError &&
+          <button type="button" className="task-action-button task-action-button--primary" disabled={busy || editor !== null} onClick={() => startEditor()}>New document</button>}
+      </div>
+      {loadError ? <div role="alert" className="dashboard-state dashboard-state--error">
+        <p>{loadError}</p><button className="secondary-button" type="button" onClick={() => { setLoadError(null); setDocuments(null); setReload((value) => value + 1) }}>Retry documents</button>
+      </div> : documents === null ? <p>Loading documents…</p> : <>
+        <p className="document-hint">{canManage ? 'Create, edit and delete documents.' : canCreate ? 'You can create and read documents.' : 'Read-only access.'}</p>
+        <label className="document-search">Search documents
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title or content" />
+        </label>
+        {editor !== null && maySave && <form className="document-editor" onSubmit={(event) => void save(event)}>
+          <h3>{editor === 'new' ? 'New document' : 'Edit document'}</h3>
+          <label>Title<input required maxLength={150} value={title} disabled={busy} onChange={(event) => setTitle(event.target.value)} /></label>
+          <label>Content<textarea rows={7} value={content} disabled={busy} onChange={(event) => setContent(event.target.value)} placeholder="Write your notes…" /></label>
+          <div className="document-actions">
+            <button type="submit" className="task-action-button task-action-button--primary" disabled={busy}>{busy ? 'Saving…' : 'Save document'}</button>
+            <button type="button" className="secondary-button" disabled={busy} onClick={() => { setEditor(null); setActionError(null) }}>Cancel</button>
+          </div>
+        </form>}
+        {actionError && <p className="form-error" role="alert">{actionError}</p>}
+        {notice && <p role="status" className="task-action-message task-action-message--success">{notice}</p>}
+        {visible.length === 0 && <p className="dashboard-empty-state">{documents.length === 0 ? 'No documents yet.' : 'No matching documents.'}</p>}
+        <div className="document-list">
+          {visible.map((doc) => <article key={doc.id} className="document-card">
+            <div className="document-card-header">
+              <button type="button" className="document-open" aria-expanded={openedId === doc.id} onClick={() => setOpenedId((current) => current === doc.id ? null : doc.id)}>{doc.title}</button>
+              {canManage && <div className="document-actions">
+                <button className="secondary-button" type="button" disabled={busy || editor !== null} onClick={() => startEditor(doc)} aria-label={`Edit ${doc.title}`}>Edit</button>
+                <button className="task-action-button task-action-button--danger" type="button" disabled={busy || editor !== null} onClick={() => void remove(doc)} aria-label={`Delete ${doc.title}`}>Delete</button>
+              </div>}
+            </div>
+            {openedId === doc.id && <><p className="document-content">{doc.content || 'No content.'}</p><AttachmentList documentId={doc.id} session={session} /></>}
+          </article>)}
+        </div>
+      </>}
+    </section>
+  )
+}
