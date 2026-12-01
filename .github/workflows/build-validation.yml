@@ -505,21 +505,38 @@ jobs:
           bash deploy/demo/create-staging-secrets.sh "$RUNNER_TEMP/devflow-staging-secrets"
           bash -n deploy/demo/init-db.sh
       - name: Validate compose and start closed staging
+        env:
+          DEMO_HTTP_ENABLED: 'false'
         run: |
           docker compose -f deploy/demo/compose.yaml --profile staging config -q
           docker compose -f deploy/demo/compose.yaml --profile staging up -d --build
+      - name: Verify private network exposure and loopback mapping
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose -f deploy/demo/compose.yaml --profile staging)
+          mapping="$("${compose[@]}" port web 8081)"
+          echo "Web listener: $mapping"
+          [[ "$mapping" == 127.0.0.1:8081 ]]
+          for service in backend db; do
+            container="$("${compose[@]}" ps -q "$service")"
+            [[ -n "$container" ]]
+            published="$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$container")"
+            [[ "$published" == 'null' || "$published" == '{}' ]]
+          done
       - name: Verify default-closed API
         shell: bash
         run: |
           set -euo pipefail
           ready=false
           for i in {1..120}; do
-            code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/projects || true)"
+            code="$(curl --noproxy '*' --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/projects || true)"
             if [[ "$code" == 401 || "$code" == 403 ]]; then ready=true; break; fi
+            if (( i % 10 == 0 )); then echo "Readiness check $i: HTTP $code"; fi
             sleep 2
           done
           [[ "$ready" == true ]]
-          code="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'X-DevFlow-Demo: 1' http://127.0.0.1:8081/api/demo/session)"
+          code="$(curl --noproxy '*' --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' -X POST -H 'X-DevFlow-Demo: 1' http://127.0.0.1:8081/api/demo/session)"
           [[ "$code" == 401 || "$code" == 403 ]]
       - name: Enable HTTP only on disposable loopback staging
         env:
@@ -527,15 +544,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker compose -f deploy/demo/compose.yaml --profile staging up -d --no-deps --force-recreate backend web
+          docker compose -f deploy/demo/compose.yaml --profile staging up -d --no-deps --force-recreate backend
+          docker compose -f deploy/demo/compose.yaml --profile staging up -d --no-deps --force-recreate web
           ready=false
           for i in {1..120}; do
-            code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/projects || true)"
+            code="$(curl --noproxy '*' --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/projects || true)"
             if [[ "$code" == 401 ]] &&
-              docker compose -f deploy/demo/compose.yaml logs backend | grep 'Demo slot A restored and ready' >/dev/null &&
-              docker compose -f deploy/demo/compose.yaml logs backend | grep 'Demo slot B restored and ready' >/dev/null; then
+              docker compose -f deploy/demo/compose.yaml --profile staging logs backend | grep 'Demo slot A restored and ready' >/dev/null &&
+              docker compose -f deploy/demo/compose.yaml --profile staging logs backend | grep 'Demo slot B restored and ready' >/dev/null; then
               ready=true; break
             fi
+            if (( i % 10 == 0 )); then echo "Readiness check $i: HTTP $code"; fi
             sleep 2
           done
           [[ "$ready" == true ]]
@@ -543,6 +562,9 @@ jobs:
       - name: Inspect staging service status
         if: always()
         run: docker compose -f deploy/demo/compose.yaml --profile staging ps -a
+      - name: Collect redacted staging diagnostics on failure
+        if: failure()
+        run: python3 deploy/demo/staging-diagnostics.py
       - name: Remove disposable CI containers and volume
         if: always()
         run: docker compose -f deploy/demo/compose.yaml --profile staging down -v --remove-orphans
