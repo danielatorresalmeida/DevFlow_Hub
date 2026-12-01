@@ -79,7 +79,7 @@ services:
     depends_on: [backend]
     ports:
       - "127.0.0.1:8081:8081"
-    networks: [api]
+    networks: [api, ingress]
     read_only: true
     tmpfs: ["/tmp:size=32m,mode=1777"]
     cap_drop: [ALL]
@@ -93,6 +93,12 @@ networks:
     internal: true
   api:
     internal: true
+  # Only the web service joins a host-reachable bridge. Its published port
+  # remains bound to loopback; the backend and database have no host mappings.
+  ingress:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
 volumes:
   pgdata:
 secrets:
