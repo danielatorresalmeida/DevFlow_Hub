@@ -41,4 +41,35 @@ Access only through http://127.0.0.1:8081 or an authenticated SSH tunnel; do not
 - Review images and dependencies, secrets and their rotation, private network exposure, operational runbook, and independent PR approval before public activation.
 - Publish the portfolio link only after external HTTPS and visitor isolation checks pass.
 
-Normal and demo browser QA remain independent. Run 297 passed the four application jobs and built/started the containers, but the default-closed HTTP probe timed out. The service listing had no published web port. The candidate correction adds the dedicated loopback ingress bridge, checks the exact host mapping and absence of backend/database mappings, bounds readiness probes and prints redacted startup diagnostics on failure. The corrected container execution is pending; the observed missing mapping is a likely cause, not yet a confirmed complete diagnosis. Do not claim a tested deployment from configuration alone.
+## Recorded private AWS rehearsal — 1 December 2026
+
+**Evidence applies to application revision `1f4f3d01978a12c5131c3257f5eb85a07e83221c`, not a public release.** [CI run 303](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46622820621) passed all five jobs, including the corrected container staging job. The previous missing loopback listener was resolved in the tested configuration.
+
+A dedicated x86-64 EC2 instance (2 vCPU, 4 GiB nominal RAM, 30 GiB nominal storage) running Ubuntu 24.04 LTS, Docker Engine 29.10.1 and Compose 5.8.1 was used for the private rehearsal. No public application ports or DNS changes were made.
+
+| Check | Observed result |
+| --- | --- |
+| Default-closed application | Frontend HTTP 200; unauthenticated projects and demo allocation HTTP 403 |
+| Network bindings | Web bound to 127.0.0.1:8081; no host publication of backend or database |
+| Explicit guest mode | Both allocations HTTP 200; staging smoke passed restricted routes, ingress body cap and revocation |
+| Private browser access | Owner opened the application over an SSH tunnel and reported completing manual functional checks |
+| Concurrent read-only test | Two visitors, 60 requests each to the projects endpoint; 120/120 HTTP 200; both sessions ended with HTTP 204 |
+| Read-only latency | Mean 27.3 ms and p95 39.0 ms for each visitor; maxima 48.7 ms and 49.7 ms |
+| Container memory after read test | Approximately 389 MiB combined; host available RAM 2.8 GiB; 21 GB free disk before storage reservation |
+
+The latency measurements are local to the VM, not internet-facing response times. Memory measurements are snapshots, not peak values. The test does not establish sustained mixed-write performance. Initial allocation attempts encountered HTTP 429; readiness and both slot availability must be confirmed before retrying. Do not bypass ingress or application admission limits.
+
+### Host-specific storage safety
+
+A preallocated 2 GiB file-backed ext4 filesystem was created on the existing disk and mounted at `/mnt/devflow-pgdata`. With all staging containers stopped, the existing named volume's contents were copied with ownership, permissions and attributes preserved. An rsync checksum comparison returned no differences. The original directory was retained under the bind mount; it is not a current backup after subsequent writes. The existing named volume is mapped to the dedicated filesystem via a persistent bind mount.
+
+The Docker service on this dedicated staging host has systemd mount dependencies and pre-start checks for both mounts and their directory identity. After a VM reboot, the filesystem and bind mount returned automatically; Docker started. With all containers stopped, masking the bind mount prevented Docker from starting. Restoring the mount and clearing the systemd start-rate failure with `systemctl reset-failed docker.service docker.socket` allowed Docker and the staging application to recover. PostgreSQL was healthy and reported the dedicated 2 GiB filesystem.
+
+A host-local systemd timer checks filesystem usage, inode usage, the expected filesystem identity and the bind mapping approximately every minute. Warning/critical thresholds are 70%/85% for PostgreSQL filesystem blocks, 80%/90% for root filesystem blocks and 80%/90% for inode usage. An actual controlled shutdown was triggered by injecting a synthetic critical condition into a temporary copy of the monitor: web, backend and database stopped in that order; subsequent health checks reported root 34%, PostgreSQL 4%, root inodes 4%, PostgreSQL inodes 2%, and the expected mapping. This was not an actual disk-full or WAL exhaustion test. The timer logs locally; external alert delivery is not configured. These host-specific changes were made outside this repository; cloning the repository alone does not install them.
+
+For manual recovery on this host, first resolve the critical condition, verify both mounts and their directory identity, and run the installed monitor with `--check-only`. Clear systemd failed state if needed, start Docker only once the storage checks pass, and start Compose with guest HTTP disabled. Check PostgreSQL health and verify the closed API before explicitly enabling guest allocation again. Never remove the retained volume with `down -v`. The timer does not restart stopped containers. Check free space and logs before reopening the demo.
+
+### Outstanding release gates
+
+The rehearsal establishes a functional private deployment and tested host storage protections. It does not establish safe public operation. Before exposing the application, review host configuration and reproducibility, actual WAL/disk pressure recovery, monitoring and alert delivery, image digests/dependency reviews, rate limiting through the outer TLS proxy, billing and credit expiry, and independent PR approval. Obtain explicit owner approval for hostname/DNS and any paid resources; verify public HTTPS and visitor isolation before linking the portfolio. No release or merge is implied by these results.
+
