@@ -18,7 +18,9 @@ def request(index):
         })
         response = connection.getresponse()
         response.read()
-        assert response.getheader("Cache-Control") == "no-store"
+        assert response.headers.get_all("Cache-Control", []) == ["no-store"]
+        assert response.headers.get_all("X-Content-Type-Options", []) == ["nosniff"]
+        assert response.headers.get_all("X-Frame-Options", []) == ["DENY"]
         return response.status
     finally:
         connection.close()
