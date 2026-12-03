@@ -11,8 +11,12 @@ def verify_response_headers(path, headers):
         assert headers.get_all("Cache-Control", []) == ["no-store"], (
             f"Expected a single no-store policy for {path}"
         )
-    assert "nosniff" in headers.get_all("X-Content-Type-Options", [])
-    assert "DENY" in headers.get_all("X-Frame-Options", [])
+    assert headers.get_all("X-Content-Type-Options", []) == ["nosniff"], (
+        f"Expected exactly one nosniff header for {path}"
+    )
+    assert headers.get_all("X-Frame-Options", []) == ["DENY"], (
+        f"Expected exactly one DENY header for {path}"
+    )
 
 def request(path, method="GET", token=None, body=None, confirmation=False):
     headers = {}
