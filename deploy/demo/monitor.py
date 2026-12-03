@@ -130,6 +130,8 @@ def notify(issues, webhook_file, state_dir, now=None):
     now = int(time.time()) if now is None else now
     directory = Path(state_dir)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if directory.is_symlink() or directory.stat().st_uid != os.geteuid() or directory.stat().st_mode & 0o077:
+        raise ValueError("Notification state directory must be private and owned by the monitor user")
     state_path = directory / "notification.json"
     try:
         previous = json.loads(state_path.read_text())
@@ -141,7 +143,7 @@ def notify(issues, webhook_file, state_dir, now=None):
     if event is None:
         return
     path = Path(webhook_file)
-    if path.stat().st_mode & 0o077:
+    if path.is_symlink() or path.stat().st_uid != os.geteuid() or path.stat().st_mode & 0o077:
         raise ValueError("Webhook file must not be group/world accessible")
     send_webhook(path.read_text().strip(), event)
     with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as handle:
