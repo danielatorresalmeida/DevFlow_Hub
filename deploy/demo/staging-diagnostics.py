@@ -11,14 +11,15 @@ secret_dir = Path(os.environ["DEMO_SECRET_DIR"])
 secrets = [p.read_text().strip() for p in secret_dir.iterdir() if p.is_file()]
 secrets = sorted((s for s in secrets if s), key=len, reverse=True)
 
-compose = ["docker", "compose", "-f", "deploy/demo/compose.yaml", "--profile", "staging"]
+compose = ["docker", "compose", "-f", "deploy/demo/compose.yaml",
+           "-f", "deploy/demo/compose.edge-rehearsal.yaml", "--profile", "staging"]
 
 def redact(line):
     for secret in secrets:
         line = line.replace(secret, "[redacted]")
     return re.sub(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", "[redacted-token]", line)
 
-for service in ("db", "backend", "web"):
+for service in ("db", "backend", "web", "caddy"):
     print(f"--- {service}: bounded startup diagnostics ---", flush=True)
     try:
         result = subprocess.run(compose + ["logs", "--no-color", "--tail", "100", service],
@@ -29,3 +30,15 @@ for service in ("db", "backend", "web"):
                 print(redact(line)[:600])
     except subprocess.TimeoutExpired:
         print("Log inspection timed out.")
+
+# Network addresses only; never inspect container environment or secret mounts.
+try:
+    result = subprocess.run(["docker", "network", "inspect",
+                             "--format", "{{range .Containers}}{{.Name}} {{.IPv4Address}}\\n{{end}}",
+                             "devflow-demo-staging_edge"],
+                            text=True, capture_output=True, timeout=10)
+    if result.returncode == 0:
+        print("--- private edge addresses ---")
+        print(redact(result.stdout)[:2000])
+except subprocess.TimeoutExpired:
+    print("Network inspection timed out.")
