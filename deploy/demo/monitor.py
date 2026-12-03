@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import ssl
 import subprocess
@@ -115,18 +116,39 @@ def notification(issues, previous, now):
             "checks": issues}
 
 
-def send_webhook(url, event):
+def webhook_payload(event, webhook_format):
+    if webhook_format == "generic":
+        return event
+    if webhook_format != "discord":
+        raise ValueError("Unsupported webhook format")
+    status = event["status"]
+    if status not in {"degraded", "recovered", "test"}:
+        raise ValueError("Unsupported alert status")
+    title = {"degraded": "🔴 Service degraded", "recovered": "🟢 Service recovered",
+             "test": "🔵 Test notification"}[status]
+    details = "\n".join("- " + issue for issue in event["checks"])
+    content = f"**DevFlow Hub — {PROJECT}**\n{title}\n{details or 'No issues reported.'}"
+    return {"content": content[:1900], "allowed_mentions": {"parse": []}}
+
+
+def send_webhook(url, event, webhook_format="generic"):
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.fragment:
         raise ValueError("Webhook must be an HTTPS URL without userinfo or fragment")
-    request = urllib.request.Request(url, data=json.dumps(event).encode("utf-8"),
-                                     headers={"Content-Type": "application/json"}, method="POST")
+    if webhook_format == "discord":
+        if (parts.netloc != "discord.com" or parts.query
+                or not re.fullmatch(r"/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9_-]+", parts.path)):
+            raise ValueError("Expected a Discord webhook URL")
+        url = urllib.parse.urlunsplit(parts._replace(query="wait=true"))
+    request = urllib.request.Request(url, data=json.dumps(webhook_payload(event, webhook_format)).encode("utf-8"),
+                                     headers={"Content-Type": "application/json",
+                                              "User-Agent": "DevFlowHubMonitor/1.0"}, method="POST")
     with opener(ssl.create_default_context()).open(request, timeout=8) as response:
         if not 200 <= response.code < 300:
             raise OSError("Webhook rejected")
 
 
-def notify(issues, webhook_file, state_dir, now=None):
+def notify(issues, webhook_file, state_dir, now=None, webhook_format="generic"):
     now = int(time.time()) if now is None else now
     directory = Path(state_dir)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -145,7 +167,7 @@ def notify(issues, webhook_file, state_dir, now=None):
     path = Path(webhook_file)
     if path.is_symlink() or path.stat().st_uid != os.geteuid() or path.stat().st_mode & 0o077:
         raise ValueError("Webhook file must not be group/world accessible")
-    send_webhook(path.read_text().strip(), event)
+    send_webhook(path.read_text().strip(), event, webhook_format)
     with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as handle:
         temp = Path(handle.name)
         json.dump({"issues": issues, "sent_at": now}, handle)
@@ -164,6 +186,7 @@ def main():
     parser.add_argument("--pgdata-mount", help="Expected dedicated mount, only with --check-host")
     parser.add_argument("--webhook-file", help="Optional root-owned mode 0600 HTTPS webhook URL")
     parser.add_argument("--state-dir", help="Private notification state directory")
+    parser.add_argument("--webhook-format", choices=["generic", "discord"], default="generic")
     args = parser.parse_args()
     if args.mode == "https" and not args.ca_file:
         parser.error("--mode https requires --ca-file")
@@ -180,7 +203,7 @@ def main():
     print(json.dumps({"project": PROJECT, "status": "degraded" if issues else "healthy", "checks": issues}), flush=True)
     if args.webhook_file:
         try:
-            notify(issues, args.webhook_file, args.state_dir)
+            notify(issues, args.webhook_file, args.state_dir, webhook_format=args.webhook_format)
         except (OSError, ValueError, TypeError, urllib.error.URLError):
             # Never include URL, certificate contents, response bodies or credentials in logs.
             print("External alert delivery or state update failed.", flush=True)
