@@ -38,3 +38,6 @@ networks:
     ipam:
       config:
         - subnet: 172.30.250.0/29
+          gateway: 172.30.250.1
+          # Keep the fixed trusted proxy (.2) outside the dynamic pool.
+          ip_range: 172.30.250.4/30
