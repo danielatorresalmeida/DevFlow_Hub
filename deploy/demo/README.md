@@ -85,3 +85,28 @@ A public edge still requires an explicitly approved hostname, firewall and billi
 ### Network allocation correction — 3 December 2026
 
 [Run 314](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/47079717622) passed backend, frontend, PostgreSQL, browser QA and the ordinary staging smoke, but failed to start Caddy with Docker reporting `Address already in use`. The likely cause was dynamic allocation of the proxy's intended static address to the web container. The edge network now uses gateway 172.30.250.1 and a separate dynamic allocation range, 172.30.250.4/30, leaving 172.30.250.2 exclusively available for the configured static proxy. CI checks the actual addresses and captures bounded network and Caddy diagnostics on failure. TLS and client identity tests remain mandatory and are not yet verified by this correction. No server, DNS or public listener changes were made.
+
+### Private TLS verification — 3 December 2026
+
+Run 318 confirmed that Caddy and Nginx start with distinct addresses but failed during CA export/readiness. The revised CI reads only the public CA certificate through docker compose exec from the running container's tmpfs, validates it with OpenSSL, and reports readiness. [Run 319](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/47082686838), commit `6a739d8`, passed all five jobs: private TLS readiness HTTP 200 on the first attempt, 13 requests limited in the forged-header burst test, second client HTTP 401, and direct peer rejection. These are private CI results, not public AWS verification.
+
+## Operational monitoring — candidate
+
+The standard-library Python monitor `deploy/demo/monitor.py` performs read-only checks of the named Compose project, container state, PostgreSQL health, login and unauthenticated API status, and the API no-store policy. It never allocates a visitor session, reads database contents, restarts services or changes Docker configuration. It does not prove that both visitor slots are ready. Optional host checks report available memory below 512 MiB, root block usage at 80%, dedicated PostgreSQL block usage at 70%, inode usage at 80%, and absence of the expected dedicated mount. These are initial warning thresholds, not a new storage-enforcement mechanism. Keep the existing host fail-closed storage monitor and mount guards unchanged.
+
+Run manually first in the existing dedicated host's verified working configuration:
+
+```bash
+python3 deploy/demo/monitor.py --check-host --pgdata-mount /mnt/devflow-pgdata
+# Add --closed when guest allocation is intentionally disabled.
+# Only for the private TLS overlay, with its exported public CA:
+# python3 deploy/demo/monitor.py --mode https --ca-file /path/to/verified-public-root.crt
+```
+
+Exit codes: 0 healthy; 1 degraded; 2 notification/configuration failure. Output contains check names/status only, not response bodies, credentials or URLs. HTTPS probes validate the configured CA, never bypass validation, never follow redirects and never use environment proxies.
+
+The optional service/timer examples target the documented AWS mount and the ordinary HTTP rehearsal. They are inactive examples: after review, copy the monitor into a root-owned, non-user-writable /opt/devflow-demo-monitor directory and install the units under /etc/systemd/system without the .example suffix. Review the command for the actual host mode before enabling. The timer checks every two minutes; the service deliberately needs Docker inspection access, which is privileged. Do not grant the Docker socket to public containers or untrusted users. Use systemctl daemon-reload, manually start the monitor service, check its journal, then enable the timer only if the result is correct. The service has no automatic restart or shutdown actions. It complements, not replaces, the existing storage safety timer.
+
+Optional external alert delivery accepts a private, operator-owned 0600 file containing a compatible HTTPS webhook URL and a private persistent state directory. Add `--webhook-file /etc/devflow-demo-monitor/webhook.url --state-dir /var/lib/devflow-demo-monitor` to the reviewed ExecStart command in a systemd override. The destination must accept JSON with project, status (degraded/recovered) and checks; provider-specific adapters may be required. No account or endpoint is configured by default. It sends a change notification, recovery after a notified failure, and an hourly reminder while the same degradation persists. Failed delivery is logged without exposing the URL and retried on a subsequent timer invocation. No initial healthy notification is sent. Test delivery with a controlled outage on a disposable deployment, never by stopping the existing AWS services just to test alerts. Local monitoring cannot report a complete host/network outage; independent external uptime monitoring remains a separate release gate. No paid service is authorised by these examples.
+
+CI adds unit tests with mocked alert delivery and a real private Docker outage/recovery check by stopping and restarting only the disposable CI web container. The new monitor and alert behaviour remain candidates until this revision's validation passes; real external alert delivery and installation on AWS are not yet verified.
