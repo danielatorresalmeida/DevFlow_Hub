@@ -568,6 +568,16 @@ jobs:
           compose=(docker compose -f deploy/demo/compose.yaml -f deploy/demo/compose.edge-rehearsal.yaml --profile staging)
           "${compose[@]}" config -q
           "${compose[@]}" up -d --no-deps --force-recreate web caddy
+          web_id="$("${compose[@]}" ps -q web)"
+          caddy_id="$("${compose[@]}" ps -q caddy)"
+          edge_ip() {
+            docker inspect --format '{{(index .NetworkSettings.Networks "devflow-demo-staging_edge").IPAddress}}' "$1"
+          }
+          web_ip="$(edge_ip "$web_id")"
+          caddy_ip="$(edge_ip "$caddy_id")"
+          echo "Private edge addresses: web=$web_ip; caddy=$caddy_ip"
+          [[ "$caddy_ip" == 172.30.250.2 ]]
+          [[ "$web_ip" =~ ^172\.30\.250\.[456]$ ]]
           for service in web backend db; do
             container="$("${compose[@]}" ps -q "$service")"
             published="$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$container")"
