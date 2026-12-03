@@ -1,0 +1,40 @@
+# Opt-in PRIVATE TLS rehearsal. Never expose this overlay to the internet.
+# Requires Compose with !reset and !override support.
+services:
+  web:
+    ports: !reset []
+    networks: !override [api, edge]
+    volumes:
+      - ./edge-realip.conf:/etc/nginx/conf.d/demo-edge-realip.conf:ro
+  caddy:
+    profiles: [staging]
+    image: caddy:2-alpine
+    user: "10002:10002"
+    depends_on: [web]
+    ports:
+      - "127.0.0.1:8443:8443"
+    networks:
+      ingress: {}
+      edge:
+        ipv4_address: 172.30.250.2
+    volumes:
+      - ./Caddyfile.rehearsal:/etc/caddy/Caddyfile:ro
+    read_only: true
+    tmpfs:
+      - /data:size=32m,mode=0700,uid=10002,gid=10002
+      - /config:size=8m,mode=0700,uid=10002,gid=10002
+      - /tmp:size=8m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "2"}
+networks:
+  edge:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.250.0/29
