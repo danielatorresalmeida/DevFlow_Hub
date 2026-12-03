@@ -586,10 +586,16 @@ jobs:
           [[ "$("${compose[@]}" port caddy 8443)" == 127.0.0.1:8443 ]]
           ca="$RUNNER_TEMP/devflow-edge-ca.crt"
           ready=false
-          for i in {1..60}; do
-            if "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt "$ca" >/dev/null 2>&1 &&
-              [[ "$(curl --noproxy '*' --resolve localhost:8443:127.0.0.1 --cacert "$ca" --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' https://localhost:8443/login || true)" == 200 ]]; then
-              ready=true; break
+          for i in {1..30}; do
+            # The private CA lives on tmpfs: docker cp cannot reliably read it.
+            # Export only the public certificate, never the CA signing key.
+            if "${compose[@]}" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$ca" 2>/dev/null &&
+              openssl x509 -in "$ca" -noout >/dev/null 2>&1; then
+              code="$(curl --noproxy '*' --resolve localhost:8443:127.0.0.1 --cacert "$ca" --connect-timeout 2 --max-time 5 -sS -o /dev/null -w '%{http_code}' https://localhost:8443/login || true)"
+              echo "TLS readiness attempt $i: HTTP $code"
+              if [[ "$code" == 200 ]]; then ready=true; break; fi
+            else
+              echo "TLS readiness attempt $i: public CA not yet readable"
             fi
             sleep 2
           done
