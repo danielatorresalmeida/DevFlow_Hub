@@ -1,6 +1,7 @@
 # PRIVATE REHEARSAL ONLY — local CA, no public certificate or DNS.
 {
     admin off
+    skip_install_trust
     auto_https disable_redirects
 }
 https://localhost:8443 {
