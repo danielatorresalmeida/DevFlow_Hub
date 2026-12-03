@@ -499,6 +499,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+      - name: Test operational monitor without external services
+        run: python3 -m unittest discover -s deploy/demo -p test_monitor.py -v
       - name: Generate disposable staging credentials
         run: |
           echo "DEMO_SECRET_DIR=$RUNNER_TEMP/devflow-staging-secrets" >> "$GITHUB_ENV"
@@ -538,6 +540,7 @@ jobs:
           [[ "$ready" == true ]]
           code="$(curl --noproxy '*' --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' -X POST -H 'X-DevFlow-Demo: 1' http://127.0.0.1:8081/api/demo/session)"
           [[ "$code" == 401 || "$code" == 403 ]]
+          python3 deploy/demo/monitor.py --closed
       - name: Enable HTTP only on disposable loopback staging
         env:
           DEMO_HTTP_ENABLED: 'true'
@@ -559,6 +562,7 @@ jobs:
           done
           [[ "$ready" == true ]]
           python3 deploy/demo/staging-smoke.py
+          python3 deploy/demo/monitor.py
       - name: Verify private TLS edge and client address trust
         env:
           DEMO_HTTP_ENABLED: 'true'
@@ -616,6 +620,29 @@ jobs:
           '
           # An untrusted direct peer cannot access the inner HTTP listener.
           "${compose[@]}" exec -T web sh -c 'wget -S -O /dev/null http://127.0.0.1:8081/api/projects 2>&1 || true' | grep -q '403 Forbidden'
+      - name: Verify operational monitor detects outage and recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose -f deploy/demo/compose.yaml -f deploy/demo/compose.edge-rehearsal.yaml --profile staging)
+          ca="$RUNNER_TEMP/devflow-edge-ca.crt"
+          # The preceding burst test consumes the client rate budget.
+          sleep 5
+          python3 deploy/demo/monitor.py --mode https --ca-file "$ca"
+          "${compose[@]}" stop web
+          status=0
+          python3 deploy/demo/monitor.py --mode https --ca-file "$ca" || status=$?
+          [[ "$status" == 1 ]]
+          "${compose[@]}" start web
+          # Caddy resolves the same container again after its restart.
+          ready=false
+          for i in {1..15}; do
+            if python3 deploy/demo/monitor.py --mode https --ca-file "$ca"; then
+              ready=true; break
+            fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
       - name: Inspect staging service status
         if: always()
         run: docker compose -f deploy/demo/compose.yaml --profile staging ps -a
