@@ -5,6 +5,15 @@ import urllib.request
 
 BASE = "http://127.0.0.1:8081"
 
+
+def verify_response_headers(path, headers):
+    if path == "/api" or path.startswith("/api/"):
+        assert headers.get_all("Cache-Control", []) == ["no-store"], (
+            f"Expected a single no-store policy for {path}"
+        )
+    assert "nosniff" in headers.get_all("X-Content-Type-Options", [])
+    assert "DENY" in headers.get_all("X-Frame-Options", [])
+
 def request(path, method="GET", token=None, body=None, confirmation=False):
     headers = {}
     if token:
@@ -16,8 +25,10 @@ def request(path, method="GET", token=None, body=None, confirmation=False):
     req = urllib.request.Request(BASE + path, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
+            verify_response_headers(path, response.headers)
             return response.status, response.read()
     except urllib.error.HTTPError as error:
+        verify_response_headers(path, error.headers)
         return error.code, error.read()
 
 status, html = request("/login")
@@ -36,4 +47,4 @@ assert request("/api/demo/session/end", "POST", token=a)[0] == 204
 assert request("/api/projects", token=a)[0] == 401
 assert request("/api/projects", token=b)[0] == 200
 assert request("/api/demo/session/end", "POST", token=b)[0] == 204
-print("Container staging smoke passed: isolated allocation, restricted routes, ingress body cap, revocation.")
+print("Container staging smoke passed: isolated allocation, restricted routes, ingress body cap, revocation, response security headers.")
