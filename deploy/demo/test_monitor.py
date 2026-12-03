@@ -88,6 +88,48 @@ class MonitorTests(unittest.TestCase):
                 monitor.notify(["db: unhealthy"], secret, root / "state", now=100)
             send.assert_not_called()
 
+    def test_discord_payload_disables_mentions_and_bounds_content(self):
+        for status in ("degraded", "recovered", "test"):
+            event = {"project": monitor.PROJECT, "status": status, "checks": ["@everyone " * 300]}
+            payload = monitor.webhook_payload(event, "discord")
+            self.assertEqual(payload["allowed_mentions"], {"parse": []})
+            self.assertLessEqual(len(payload["content"]), 1900)
+            self.assertIn("DevFlow Hub", payload["content"])
+            self.assertEqual(monitor.webhook_payload(event, "generic"), event)
+
+    @patch("monitor.opener")
+    def test_discord_delivery_requires_confirmation(self, opener):
+        client = opener.return_value
+        client.open.return_value.__enter__.return_value.code = 200
+        event = {"project": monitor.PROJECT, "status": "degraded", "checks": ["db: unhealthy"]}
+        monitor.send_webhook("https://discord.com/api/webhooks/123/fake-token", event, "discord")
+        request = client.open.call_args.args[0]
+        self.assertEqual(request.full_url, "https://discord.com/api/webhooks/123/fake-token?wait=true")
+        self.assertEqual(json.loads(request.data), monitor.webhook_payload(event, "discord"))
+        self.assertEqual(request.get_method(), "POST")
+
+    @patch("monitor.opener")
+    def test_discord_rejects_untrusted_destinations(self, opener):
+        for url in ("https://example.invalid/api/webhooks/123/token",
+                    "https://discord.com.evil.invalid/api/webhooks/123/token",
+                    "https://discord.com/api/webhooks/123/token?thread_id=1",
+                    "https://discord.com:444/api/webhooks/123/token",
+                    "https://discord.com/other"):
+            with self.assertRaises(ValueError):
+                monitor.send_webhook(url, {}, "discord")
+        opener.assert_not_called()
+
+    @patch("monitor.send_webhook")
+    def test_notify_passes_explicit_discord_format(self, send):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            secret = root / "webhook"
+            secret.write_text("https://discord.com/api/webhooks/123/fake-token")
+            secret.chmod(0o600)
+            monitor.notify(["db: unhealthy"], secret, root / "state", now=100,
+                           webhook_format="discord")
+            self.assertEqual(send.call_args.args[2], "discord")
+
     def test_non_https_webhook_rejected(self):
         with self.assertRaises(ValueError):
             monitor.send_webhook("http://example.invalid", {})
