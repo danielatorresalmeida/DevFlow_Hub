@@ -559,6 +559,47 @@ jobs:
           done
           [[ "$ready" == true ]]
           python3 deploy/demo/staging-smoke.py
+      - name: Verify private TLS edge and client address trust
+        env:
+          DEMO_HTTP_ENABLED: 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose -f deploy/demo/compose.yaml -f deploy/demo/compose.edge-rehearsal.yaml --profile staging)
+          "${compose[@]}" config -q
+          "${compose[@]}" up -d --no-deps --force-recreate web caddy
+          for service in web backend db; do
+            container="$("${compose[@]}" ps -q "$service")"
+            published="$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$container")"
+            [[ "$published" == 'null' || "$published" == '{}' ]]
+          done
+          [[ "$("${compose[@]}" port caddy 8443)" == 127.0.0.1:8443 ]]
+          ca="$RUNNER_TEMP/devflow-edge-ca.crt"
+          ready=false
+          for i in {1..60}; do
+            if "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt "$ca" >/dev/null 2>&1 &&
+              [[ "$(curl --noproxy '*' --resolve localhost:8443:127.0.0.1 --cacert "$ca" --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' https://localhost:8443/login || true)" == 200 ]]; then
+              ready=true; break
+            fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+          chmod 644 "$ca"
+          python3 deploy/demo/edge-rehearsal-smoke.py "$ca"
+          # A second real client on the ingress network must have a separate IP bucket.
+          docker run --rm --network devflow-demo-staging_ingress -v "$ca:/tmp/edge-ca.crt:ro" node:22-bookworm-slim node -e '
+            const https = require("node:https"), fs = require("node:fs");
+            const req = https.get({host:"caddy",port:8443,servername:"localhost",
+              path:"/api/projects",headers:{Host:"localhost:8443"},
+              ca:fs.readFileSync("/tmp/edge-ca.crt"),timeout:10000}, res => {
+              res.resume(); if(res.statusCode !== 401) process.exitCode = 1;
+              console.log("Second client HTTP",res.statusCode);
+            });
+            req.on("timeout",()=>req.destroy(new Error("timeout")));
+            req.on("error",err=>{console.error(err.message);process.exitCode=1;});
+          '
+          # An untrusted direct peer cannot access the inner HTTP listener.
+          "${compose[@]}" exec -T web sh -c 'wget -S -O /dev/null http://127.0.0.1:8081/api/projects 2>&1 || true' | grep -q '403 Forbidden'
       - name: Inspect staging service status
         if: always()
         run: docker compose -f deploy/demo/compose.yaml --profile staging ps -a
@@ -567,4 +608,4 @@ jobs:
         run: python3 deploy/demo/staging-diagnostics.py
       - name: Remove disposable CI containers and volume
         if: always()
-        run: docker compose -f deploy/demo/compose.yaml --profile staging down -v --remove-orphans
+        run: docker compose -f deploy/demo/compose.yaml -f deploy/demo/compose.edge-rehearsal.yaml --profile staging down -v --remove-orphans
