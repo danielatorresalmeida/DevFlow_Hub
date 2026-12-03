@@ -1,4 +1,5 @@
 export const portuguese: Record<string, string> = {
+  "Demo database is temporarily unavailable.": "A base de dados da demonstração está temporariamente indisponível.",
   "Demo session is busy. Please try again.": "A sessão de demonstração está ocupada. Tente novamente.",
   "Explore the live demo": "Experimentar a demonstração",
   "Explore a fictional workspace for 15 minutes. No account is required.": "Explore um espaço de trabalho fictício durante 15 minutos. Não é necessário criar uma conta.",

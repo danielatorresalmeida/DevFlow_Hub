@@ -13,7 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /** Closed by default; local HTTP validation requires a separate explicit switch. */
 @Configuration(proxyBeanMethods = false)
-@Profile("demo-validation")
+@Profile({"demo-validation", "demo-hosted"})
 class DemoClosedSecurityConfiguration {
     @Bean
     SecurityFilterChain demoClosedSecurityFilterChain(HttpSecurity http, Environment env,

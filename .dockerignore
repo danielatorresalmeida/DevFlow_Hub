@@ -1,0 +1,16 @@
+.git
+**/.git
+**/node_modules
+**/target
+**/dist
+**/.env
+**/.env.*
+**/secrets
+**/data
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/.idea
+**/.vscode
+**/*.log

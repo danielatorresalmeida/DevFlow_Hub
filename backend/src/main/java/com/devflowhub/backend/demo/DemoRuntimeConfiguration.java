@@ -22,7 +22,7 @@ import java.util.UUID;
  * pre-provisioned disposable databases; normal Boot configuration is unchanged.
  */
 @Configuration(proxyBeanMethods = false)
-@Profile("demo-validation")
+@Profile({"demo-validation", "demo-hosted"})
 @EnableScheduling
 class DemoRuntimeConfiguration {
     record Targets(DriverManagerDataSource appA, DriverManagerDataSource appB,
@@ -30,8 +30,13 @@ class DemoRuntimeConfiguration {
 
     @Bean
     Targets demoTargets(Environment env) {
+        boolean hosted = env.matchesProfiles("demo-hosted");
+        if (hosted && (env.matchesProfiles("demo-validation")
+                || !env.getProperty("app.demo.hosted.enabled", Boolean.class, false))) {
+            throw new IllegalStateException("Hosted demo requires explicit isolated deployment opt-in");
+        }
         if (!env.getProperty("app.demo.enabled", Boolean.class, false)
-                || !"127.0.0.1".equals(env.getProperty("server.address"))
+                || !(hosted ? "0.0.0.0" : "127.0.0.1").equals(env.getProperty("server.address"))
                 || !"false".equals(env.getProperty("storage.object.cleanup.enabled"))
                 || !"disabled".equals(env.getProperty("storage.object.file-mode"))
                 || !"false".equals(env.getProperty("app.bootstrap-admin.enabled"))
@@ -42,9 +47,14 @@ class DemoRuntimeConfiguration {
         }
         var appA = source(env, "a", "app");
         var appB = source(env, "b", "app");
-        return new Targets(appA, appB,
+        var targets = new Targets(appA, appB,
                 new DemoSlotReset.Target(source(env, "a", "reset"), marker(env, "a")),
                 new DemoSlotReset.Target(source(env, "b", "reset"), marker(env, "b")));
+        if (hosted) {
+            DemoHostedGuard.verify(targets.resetA(), DemoLeaseRegistry.Slot.A);
+            DemoHostedGuard.verify(targets.resetB(), DemoLeaseRegistry.Slot.B);
+        }
+        return targets;
     }
 
     @Bean
@@ -100,9 +110,11 @@ class DemoRuntimeConfiguration {
     private static DriverManagerDataSource source(Environment env, String suffix, String type) {
         String prefix = "app.demo.slot-" + suffix;
         String url = required(env, prefix + ".url");
-        // This profile is a local validation environment, not hosted database setup.
-        if (!url.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]{1,5}/devflow_public_demo_" + suffix)) {
-            throw new IllegalStateException("Demo validation URL must target the allowlisted local slot");
+        String allowed = env.matchesProfiles("demo-hosted")
+                ? "jdbc:postgresql://db:5432/devflow_public_demo_" + suffix
+                : "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]{1,5}/devflow_public_demo_" + suffix;
+        if (!url.matches(allowed)) {
+            throw new IllegalStateException("Demo URL must target the allowlisted slot");
         }
         var source = new DriverManagerDataSource(url, "devflow_public_" + type + "_" + suffix,
                 required(env, prefix + "." + type + "-password"));

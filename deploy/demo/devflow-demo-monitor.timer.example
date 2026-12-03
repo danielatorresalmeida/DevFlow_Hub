@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic DevFlow demonstration health checks
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+Unit=devflow-demo-monitor.service
+
+[Install]
+WantedBy=timers.target

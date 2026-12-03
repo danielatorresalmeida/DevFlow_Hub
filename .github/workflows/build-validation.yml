@@ -8,6 +8,7 @@ on:
       - codex/devflow-security-hardening
       - feature/attachment-metadata-authorization
       - feature/workspace-dashboard
+      - feature/public-demo
 
   push:
     branches:
@@ -491,3 +492,163 @@ jobs:
           path: ${{ runner.temp }}/qa-report/
           if-no-files-found: warn
           retention-days: 7
+
+  demo-container-staging:
+    name: Demo container staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test operational monitor without external services
+        run: python3 -m unittest discover -s deploy/demo -p test_monitor.py -v
+      - name: Generate disposable staging credentials
+        run: |
+          echo "DEMO_SECRET_DIR=$RUNNER_TEMP/devflow-staging-secrets" >> "$GITHUB_ENV"
+          bash deploy/demo/create-staging-secrets.sh "$RUNNER_TEMP/devflow-staging-secrets"
+          bash -n deploy/demo/init-db.sh
+      - name: Validate compose and start closed staging
+        env:
+          DEMO_HTTP_ENABLED: 'false'
+        run: |
+          docker compose -f deploy/demo/compose.yaml --profile staging config -q
+          docker compose -f deploy/demo/compose.yaml --profile staging up -d --build
+      - name: Verify private network exposure and loopback mapping
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose -f deploy/demo/compose.yaml --profile staging)
+          mapping="$("${compose[@]}" port web 8081)"
+          echo "Web listener: $mapping"
+          [[ "$mapping" == 127.0.0.1:8081 ]]
+          for service in backend db; do
+            container="$("${compose[@]}" ps -q "$service")"
+            [[ -n "$container" ]]
+            published="$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$container")"
+            [[ "$published" == 'null' || "$published" == '{}' ]]
+          done
+      - name: Verify default-closed API
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=false
+          for i in {1..120}; do
+            code="$(curl --noproxy '*' --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/projects || true)"
+            if [[ "$code" == 401 || "$code" == 403 ]]; then ready=true; break; fi
+            if (( i % 10 == 0 )); then echo "Readiness check $i: HTTP $code"; fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+          code="$(curl --noproxy '*' --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' -X POST -H 'X-DevFlow-Demo: 1' http://127.0.0.1:8081/api/demo/session)"
+          [[ "$code" == 401 || "$code" == 403 ]]
+          python3 deploy/demo/monitor.py --closed
+      - name: Enable HTTP only on disposable loopback staging
+        env:
+          DEMO_HTTP_ENABLED: 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -f deploy/demo/compose.yaml --profile staging up -d --no-deps --force-recreate backend
+          docker compose -f deploy/demo/compose.yaml --profile staging up -d --no-deps --force-recreate web
+          ready=false
+          for i in {1..120}; do
+            code="$(curl --noproxy '*' --connect-timeout 2 --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/projects || true)"
+            if [[ "$code" == 401 ]] &&
+              docker compose -f deploy/demo/compose.yaml --profile staging logs backend | grep 'Demo slot A restored and ready' >/dev/null &&
+              docker compose -f deploy/demo/compose.yaml --profile staging logs backend | grep 'Demo slot B restored and ready' >/dev/null; then
+              ready=true; break
+            fi
+            if (( i % 10 == 0 )); then echo "Readiness check $i: HTTP $code"; fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+          python3 deploy/demo/staging-smoke.py
+          python3 deploy/demo/monitor.py
+      - name: Verify private TLS edge and client address trust
+        env:
+          DEMO_HTTP_ENABLED: 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose -f deploy/demo/compose.yaml -f deploy/demo/compose.edge-rehearsal.yaml --profile staging)
+          "${compose[@]}" config -q
+          "${compose[@]}" up -d --no-deps --force-recreate web caddy
+          web_id="$("${compose[@]}" ps -q web)"
+          caddy_id="$("${compose[@]}" ps -q caddy)"
+          edge_ip() {
+            docker inspect --format '{{(index .NetworkSettings.Networks "devflow-demo-staging_edge").IPAddress}}' "$1"
+          }
+          web_ip="$(edge_ip "$web_id")"
+          caddy_ip="$(edge_ip "$caddy_id")"
+          echo "Private edge addresses: web=$web_ip; caddy=$caddy_ip"
+          [[ "$caddy_ip" == 172.30.250.2 ]]
+          [[ "$web_ip" =~ ^172\.30\.250\.[456]$ ]]
+          for service in web backend db; do
+            container="$("${compose[@]}" ps -q "$service")"
+            published="$(docker inspect --format '{{json .HostConfig.PortBindings}}' "$container")"
+            [[ "$published" == 'null' || "$published" == '{}' ]]
+          done
+          [[ "$("${compose[@]}" port caddy 8443)" == 127.0.0.1:8443 ]]
+          ca="$RUNNER_TEMP/devflow-edge-ca.crt"
+          ready=false
+          for i in {1..30}; do
+            # The private CA lives on tmpfs: docker cp cannot reliably read it.
+            # Export only the public certificate, never the CA signing key.
+            if "${compose[@]}" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$ca" 2>/dev/null &&
+              openssl x509 -in "$ca" -noout >/dev/null 2>&1; then
+              code="$(curl --noproxy '*' --resolve localhost:8443:127.0.0.1 --cacert "$ca" --connect-timeout 2 --max-time 5 -sS -o /dev/null -w '%{http_code}' https://localhost:8443/login || true)"
+              echo "TLS readiness attempt $i: HTTP $code"
+              if [[ "$code" == 200 ]]; then ready=true; break; fi
+            else
+              echo "TLS readiness attempt $i: public CA not yet readable"
+            fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+          chmod 644 "$ca"
+          python3 deploy/demo/edge-rehearsal-smoke.py "$ca"
+          # A second real client on the ingress network must have a separate IP bucket.
+          docker run --rm --network devflow-demo-staging_ingress -v "$ca:/tmp/edge-ca.crt:ro" node:22-bookworm-slim node -e '
+            const https = require("node:https"), fs = require("node:fs");
+            const req = https.get({host:"caddy",port:8443,servername:"localhost",
+              path:"/api/projects",headers:{Host:"localhost:8443"},
+              ca:fs.readFileSync("/tmp/edge-ca.crt"),timeout:10000}, res => {
+              res.resume(); if(res.statusCode !== 401) process.exitCode = 1;
+              console.log("Second client HTTP",res.statusCode);
+            });
+            req.on("timeout",()=>req.destroy(new Error("timeout")));
+            req.on("error",err=>{console.error(err.message);process.exitCode=1;});
+          '
+          # An untrusted direct peer cannot access the inner HTTP listener.
+          "${compose[@]}" exec -T web sh -c 'wget -S -O /dev/null http://127.0.0.1:8081/api/projects 2>&1 || true' | grep -q '403 Forbidden'
+      - name: Verify operational monitor detects outage and recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose -f deploy/demo/compose.yaml -f deploy/demo/compose.edge-rehearsal.yaml --profile staging)
+          ca="$RUNNER_TEMP/devflow-edge-ca.crt"
+          # The preceding burst test consumes the client rate budget.
+          sleep 5
+          python3 deploy/demo/monitor.py --mode https --ca-file "$ca"
+          "${compose[@]}" stop web
+          status=0
+          python3 deploy/demo/monitor.py --mode https --ca-file "$ca" || status=$?
+          [[ "$status" == 1 ]]
+          "${compose[@]}" start web
+          # Caddy resolves the same container again after its restart.
+          ready=false
+          for i in {1..15}; do
+            if python3 deploy/demo/monitor.py --mode https --ca-file "$ca"; then
+              ready=true; break
+            fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+      - name: Inspect staging service status
+        if: always()
+        run: docker compose -f deploy/demo/compose.yaml --profile staging ps -a
+      - name: Collect redacted staging diagnostics on failure
+        if: failure()
+        run: python3 deploy/demo/staging-diagnostics.py
+      - name: Remove disposable CI containers and volume
+        if: always()
+        run: docker compose -f deploy/demo/compose.yaml -f deploy/demo/compose.edge-rehearsal.yaml --profile staging down -v --remove-orphans

@@ -1,6 +1,6 @@
 # Public demo: isolation audit and architecture decision
 
-Status: local opt-in demo implemented; real visitor browser QA added and pending CI. No hosted deployment.
+Status: local opt-in demo and browser journeys verified on PR 62; resource quotas verified separately; combined physical-connection safeguards pending CI on PR 63. No hosted deployment.
 Baseline: workspace candidate `8902571817585377056e7e8e3d266c72f0304fd3`, [validation run 198](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46496933518), 30 November 2026. All four jobs passed (297 backend tests, 89 frontend tests, PostgreSQL and 24 Chromium captures). This is not a production security audit.
 
 ## Source findings
@@ -143,6 +143,26 @@ The Chromium job now runs `scripts/test-public-demo-fixtures.sh --browser` after
 `scripts/demo-browser-qa.py` opens independent browser contexts, tests guest entry without personal information, live PT-PT/EN-GB capacity feedback, theme and language persistence, a third visitor receiving capacity feedback, real Kanban mutation in A with B unchanged, restricted resources, document transfer controls, explicit session exit, reallocation with restored task status and client expiry through Playwright clock simulation. The latter is a browser-only clock test, not a real elapsed-time server expiry proof; the backend lease/JWT tests cover server expiry. Mobile, tablet and desktop screenshots and axe/overflow reports are captured separately from the ordinary QA artifact as `devflow-public-demo-browser-qa`. They are generated from the real application, not mockups; no screenshot is claimed until CI produces it. Critical/serious automated accessibility findings, horizontal page overflow and page errors fail the test, but do not constitute a WCAG certification.
 
 The new workflow is pending. Hosted ingress, database quotas, failure fencing and deployment review remain required. No local user databases, DNS, main branch or portfolio have been changed.
+
+## Database resource guard increment
+
+This increment is on a separate stacked branch based on `b8dbc29`, so it does not cancel the parent PR 62 browser validation (run 271). The results of that run and this increment must both be reviewed before integration.
+
+`database/public_demo_resource_guards.sql` installs only on the two provisioned disposable demo databases, using their protected identity marker. It creates private transactional counters for projects (25), tasks (100), documents (60) and memberships (150), and byte constraints on project/task descriptions (8192 each) and document content (16384). Atomic counter updates serialize concurrent changes to the same budget row; rollback restores counters, deletes release capacity, and TRUNCATE resets counters before fixture restoration. The trigger function uses a fixed search path and is not callable by public roles. The normal application schema is unchanged. The reset process must preserve this private schema and the new triggers.
+
+The disposable CI role provisioning adds connection limits (8 per app role and 2 per reset role), role/database statement and lock timeouts, idle-in-transaction timeouts and a 16 MiB per-process temporary-file limit. These are CI role defaults, not a hard aggregate disk quota or a substitute for hosted ingress limits. The new Python test checks unprivileged byte-limit rejection, control table denial, timeout settings, transactional rollback, concurrent inserts competing for one remaining task, independent slots and counter consistency; it runs before and after the runtime reset tests.
+
+These thresholds are initial validation choices, not measured capacity. There is no hosted provisioning or migration yet; startup enforcement of required guard versions, physical disk/WAL capacity, ownership-loss fencing, connection resource lifetimes, database-wide permissions, and public ingress budgets still require review. Current tests pending. No changes to user databases, main or hosting.
+
+## Browser validation and physical connection lifetime
+
+[Run 276](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46519157016) at `df635b9` passed all four jobs. The local demo browser journey captured 11 real screens, with zero automated axe findings, zero page overflow and zero JavaScript page errors. The earlier Kanban failure was resolved by distinguishing busy leases (429) from invalid leases (401) and permitting six simultaneous requests per slot. The resource branch copies the seven non-overlapping correction files from the exact approved parent revision, without merging PRs or changing the parent branch. Git ancestry remains divergent; the stacked branch must be reviewed/synchronised before merge.
+
+[Run 272](https://github.com/danielatorresalmeida/DevFlow_Hub/actions/runs/46518966969) verified the PostgreSQL record/byte guard tests before and after the runtime restoration tests. Its browser job failed at the earlier Kanban issue; the combined candidate remains pending.
+
+The runtime uses unpooled physical PostgreSQL connections. Each routed connection takes a shared session advisory lock (483917605) and rechecks local runtime ownership before being returned. Restoration takes the corresponding exclusive transaction advisory lock, in addition to the existing reset lock, before touching data. A surviving cooperating connection therefore prevents reset even if a different process has acquired the runtime ownership locks. The lease scope tracks all opened connections, checks closure at exit, forcibly closes escaped connections and revokes that lease. If connection/resource closure is uncertain, it retains the permit so the slot cannot reset in that process until operator intervention/restart. The database fence also prevents reset while the old physical database session remains open. This design must not be used unchanged with a pool that returns logical rather than physical connections.
+
+A lost owner remains permanently unavailable in that process; new scopes reject it, and recognised ownership/cleanup failures return 503 when the HTTP response is not yet committed. No silent reconnection or automatic failover. New real PostgreSQL tests check reset refusal while an independent registry has a fenced connection, forced closure of leaked connections, recovery after verified closure, and refusal of new work after ownership closure. A unit test checks HTTP 503. These tests are pending CI; ownership closure is a controlled simulation, not a proof of arbitrary network partitions. A fully fenced multi-instance deployment, direct hostile SQL clients, loss during a committed response, physical storage budgets and ingress controls remain outside this proof. No public deployment.
 
 ## Acceptance tests before any public deployment
 

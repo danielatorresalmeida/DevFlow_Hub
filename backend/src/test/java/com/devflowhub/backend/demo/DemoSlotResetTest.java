@@ -89,6 +89,61 @@ class DemoSlotResetTest {
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
+    @Test
+    void physicalConnectionFenceBlocksIndependentResetAndEscapedConnectionIsClosed() throws Exception {
+        var registry = new DemoLeaseRegistry(Clock.systemUTC(), Duration.ofMinutes(15), 2);
+        var otherRegistry = new DemoLeaseRegistry(Clock.systemUTC(), Duration.ofMinutes(15), 2);
+        var targetA = target("a");
+        var targetB = target("b");
+        var reset = new DemoSlotReset(registry, targetA, targetB);
+        var otherReset = new DemoSlotReset(otherRegistry, targetA, targetB);
+        assertThat(reset.resetIfEligible(A)).isTrue();
+        var lease = registry.allocate().orElseThrow();
+        var router = new DemoRoutingDataSource(registry, source("a", "app"), source("b", "app"));
+        var escaped = new java.sql.Connection[1];
+
+        assertThatThrownBy(() -> router.inLease(lease, () -> {
+            try {
+                escaped[0] = router.getConnection();
+                // Simulate a different process registry trying to restore while
+                // the old physical connection is still present.
+                assertThatThrownBy(() -> otherReset.resetIfEligible(A))
+                        .isInstanceOf(SQLException.class)
+                        .hasMessage("Demo slot still has fenced database connections");
+                assertThat(otherRegistry.state(A)).isEqualTo(QUARANTINED);
+                assertThat(escaped[0].isClosed()).isFalse();
+                return null;
+            } catch (SQLException failure) {
+                throw new IllegalStateException(failure);
+            }
+        })).isInstanceOf(DemoRoutingDataSource.ResourceFailure.class);
+
+        assertThat(escaped[0].isClosed()).isTrue();
+        assertThat(registry.acquire(lease)).isEmpty();
+        assertThat(reset.resetIfEligible(A)).isTrue();
+        assertThat(registry.state(A)).isEqualTo(READY);
+    }
+
+    @Test
+    void closedRuntimeOwnershipCannotAdmitNewWorkOrReconnect() throws Exception {
+        var registry = new DemoLeaseRegistry(Clock.systemUTC(), Duration.ofMinutes(15), 2);
+        registry.finishReset(registry.beginReset(A).orElseThrow(), true);
+        var lease = registry.allocate().orElseThrow();
+        var sourceA = source("a", "app");
+        var sourceB = source("b", "app");
+        var owner = new DemoExclusiveOwnership(sourceA, sourceB);
+        var router = new DemoRoutingDataSource(registry, sourceA, sourceB, owner::assertHeld);
+        owner.close();
+        assertThatThrownBy(() -> router.inLease(lease, () -> {
+            throw new AssertionError("Lost owner must not admit new work");
+        })).isInstanceOf(DemoExclusiveOwnership.OwnershipUnavailable.class);
+        try (var replacement = new DemoExclusiveOwnership(sourceA, sourceB)) {
+            replacement.assertHeld();
+            assertThatThrownBy(owner::assertHeld)
+                    .isInstanceOf(DemoExclusiveOwnership.OwnershipUnavailable.class);
+        }
+    }
+
     private static DemoSlotReset.Target target(String suffix) {
         return new DemoSlotReset.Target(source(suffix, "reset"), UUID.fromString(
                 required("DEVFLOW_TEST_SLOT_" + suffix.toUpperCase(java.util.Locale.ROOT) + "_MARKER")));
